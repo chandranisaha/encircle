@@ -76,7 +76,7 @@ function createHistory({ dataDir, makeThumb, onProblem = () => {}, max = MAX }) 
   function list() {
     return load().map(({ id, ts, model, backend, question, thumb, width, height, turns, favorite }) => ({
       id, ts, model, backend, question, thumb, width, height, favorite,
-      answer: turns[0]?.a || '', turnCount: turns.length,
+      answer: turns[0]?.a || '', text: turns.map((t) => `${t.q}\n${t.a}`).join('\n'), turnCount: turns.length,
       firstMs: turns[0]?.firstMs ?? null,
     }));
   }

@@ -23,7 +23,7 @@ body { user-select: none; }
 .brand-mark { width: 26px; height: 26px; }
 .brand-word {
   font-family: var(--display);
-  font-weight: 800; font-size: 26px; letter-spacing: -0.07em; line-height: 1;
+  font-weight: 800; font-size: 26px; letter-spacing: -0.07em; line-height: 1.25;
   background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent;
   padding-right: 3px;
 }
@@ -87,9 +87,9 @@ h3 { font-size: 13.5px; font-weight: 600; margin: 0 0 2px; }
 }
 .hero-word {
   font-family: var(--display);
-  font-weight: 800; font-size: 104px; letter-spacing: -0.08em; line-height: 0.82;
+  font-weight: 800; font-size: 104px; letter-spacing: -0.08em; line-height: 1;
   background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent;
-  padding: 0 10px 8px 0;
+  padding: 0 10px 0 0;
 }
 .hero-side { padding-bottom: 10px; max-width: 420px; }
 .hero p { margin: 0 0 12px; color: var(--text-2); font-size: 14px; line-height: 1.5; }
@@ -180,7 +180,7 @@ kbd {
 .btn.ghost { border-color: transparent; }
 .btn.danger { color: var(--danger); }
 .btn.danger:hover { background: rgba(255, 105, 97, 0.1); }
-.btn.btn-accent { border: 0; }
+.btn.btn-accent { border: 0; background: var(--accent-fill); color: #fff; }
 .btn.btn-accent:hover { background: var(--accent-fill); }
 .btn.wide { padding: 0 22px; height: 36px; }
 .btn.on svg { fill: var(--accent-2); stroke: var(--accent-2); }
@@ -196,6 +196,7 @@ input[type=password] {
 input[type=password]:focus { border-color: var(--accent-line); }
 .note { margin: 8px 0 0; font-size: 12px; color: var(--text-3); line-height: 1.45; }
 .opt .note { margin-top: 0; }
+button:disabled { opacity: 0.45; pointer-events: none; }
 .note.ok { color: #34c759; } .note.bad { color: var(--danger); }
 .opt { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--line-2); }
 .opt:first-child { padding-top: 0; }

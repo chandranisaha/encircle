@@ -21,7 +21,7 @@ function ago(ts) {
   return new Date(ts).toLocaleDateString();
 }
 const fmtMs = (ms) => (ms == null ? '–' : ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(1)} s`);
-const snippet = (t) => String(t || '').replace(/```[\s\S]*?```/g, '[code]').replace(/[#*_`>$]/g, '').replace(/\s+/g, ' ').trim();
+const snippet = (t) => String(t || '').replace(/```[\s\S]*?```/g, '[code]').replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/[#*_`>$]/g, '').replace(/\s+/g, ' ').trim();
 
 function toast(msg) {
   const t = $('toast');
@@ -128,7 +128,7 @@ function filtered() {
     if (filter === 'fav' && !e.favorite) return false;
     if (filter === 'fast' && e.model === 'smart') return false;
     if (filter === 'smart' && e.model !== 'smart') return false;
-    return !q || e.question.toLowerCase().includes(q) || (e.answer || '').toLowerCase().includes(q);
+    return !q || e.question.toLowerCase().includes(q) || e.text.toLowerCase().includes(q);
   });
 }
 
@@ -155,7 +155,7 @@ async function openEntry(id) {
   $('histDetail').innerHTML = `
     ${e.image ? `<img class="d-img" src="${e.image}" alt="">` : ''}
     <div class="d-actions">
-      <button class="btn btn-accent" data-act="reopen"><svg viewBox="0 0 24 24"><path d="M4 12h12M12 6l6 6-6 6"/></svg>Continue</button>
+      <button class="btn btn-accent" data-act="reopen" ${e.image ? '' : 'disabled title="The picture of this grab is missing"'}><svg viewBox="0 0 24 24"><path d="M4 12h12M12 6l6 6-6 6"/></svg>Continue</button>
       <button class="btn" data-act="copy"><svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>Copy answer</button>
       <button class="btn ${e.favorite ? 'on' : ''}" data-act="fav"><svg viewBox="0 0 24 24"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg>${e.favorite ? 'Starred' : 'Star'}</button>
       <button class="btn ghost danger" data-act="del"><svg viewBox="0 0 24 24"><path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12"/></svg>Delete</button>
@@ -181,7 +181,7 @@ $('histDetail').addEventListener('click', async (e) => {
   if (!b) return;
   const id = $('histDetail').dataset.id;
   const act = b.dataset.act;
-  if (act === 'reopen') { window.grab.send('dash:reopen', id); toast('Opened in an answer window'); }
+  if (act === 'reopen') toast(await window.grab.invoke('dash:reopen', id) ? 'Opened in an answer window' : 'The picture of this grab is missing');
   if (act === 'copy') { window.grab.send('clipboard:write', $('histDetail').dataset.answer); toast('Answer copied'); }
   if (act === 'fav') { await window.grab.invoke('dash:favorite', id); await refresh(); openEntry(id); }
   if (act === 'del') {
@@ -206,8 +206,8 @@ $('clearAll').addEventListener('click', async () => {
 
 // ---------- settings ----------
 
-function setSeg(id, attr, value) { for (const b of $(id).children) b.classList.toggle('active', b.dataset[attr] === value); }
-function setSwitch(id, v) { $(id).classList.toggle('on', !!v); }
+function setSeg(id, attr, value) { for (const b of $(id).children) { b.classList.toggle('active', b.dataset[attr] === value); b.setAttribute('aria-pressed', b.dataset[attr] === value); } }
+function setSwitch(id, v) { $(id).classList.toggle('on', !!v); $(id).setAttribute('aria-checked', !!v); }
 function setRange(v) {
   const pct = Math.round(v * 100);
   $('opacity').value = pct;
@@ -229,11 +229,29 @@ function renderSettings() {
   $('connRow').hidden = isApi;
   $('keyRow').hidden = !isApi;
   paintConn($('setConn'), { ...s, backend: form.backend });
+  $('clearkey').hidden = !s.hasKey || s.keyFromEnv;
   $('signin').hidden = isApi || !s.claudeFound || s.claudeLoggedIn;
+  $('connNote').className = 'note';
   $('connNote').textContent = isApi
     ? (s.hasKey ? (s.keyFromEnv ? 'Using ANTHROPIC_API_KEY from the environment.' : 'A key is saved in your OS keychain. Paste a new one to replace it.') : 'Billed per request to your Anthropic Console account. Stored encrypted in your OS keychain.')
     : 'Uses your Claude subscription through Claude Code. No API key needed. Tools, plugins and file access are switched off.';
+  const dirty = isDirty();
+  $('saveBtn').disabled = !dirty;
+  if (!$('status').classList.contains('bad')) $('status').textContent = dirty ? 'You have unsaved changes.' : '';
   $('key').placeholder = s.hasKey ? 'Saved. Paste to replace.' : 'sk-ant-...';
+}
+
+const savedForm = (s) => ({ backend: s.backend, model: s.model, objects: s.objects, history: s.history, openAtLogin: s.openAtLogin, opacity: s.opacity, shortcut: s.shortcut });
+function isDirty() {
+  if ($('key').value.trim()) return true;
+  return !!data.settings && Object.entries(savedForm(data.settings)).some(([k, v]) => form[k] !== v);
+}
+
+// While a new shortcut is being recorded the current one is switched off, so pressing it cannot start a grab.
+function setRecording(on) {
+  if (recording !== on) window.grab.send('settings:recording', on);
+  recording = on;
+  renderSettings();
 }
 
 function toAccelerator(e) {
@@ -247,7 +265,7 @@ function toAccelerator(e) {
   else if (/^Digit\d$/.test(e.code)) key = e.code.slice(5);
   else if (/^F\d{1,2}$/.test(e.code)) key = e.code;
   else if (e.code === 'Space') key = 'Space';
-  if (!key || !mods.length) return null;
+  if (!key || !mods.some((m) => m !== 'Shift')) return null;
   return [...mods, key].join('+');
 }
 
@@ -256,9 +274,15 @@ $('model').addEventListener('click', (e) => { const b = e.target.closest('button
 for (const [id, k] of [['objects', 'objects'], ['history', 'history'], ['login', 'openAtLogin']]) {
   $(id).addEventListener('click', () => { form[k] = !form[k]; renderSettings(); });
 }
-$('opacity').addEventListener('input', () => { form.opacity = Number($('opacity').value) / 100; setRange(form.opacity); });
-$('shortcut').addEventListener('click', () => { recording = true; renderSettings(); });
-$('shortcut').addEventListener('blur', () => { recording = false; renderSettings(); });
+$('opacity').addEventListener('input', () => { form.opacity = Number($('opacity').value) / 100; renderSettings(); });
+$('key').addEventListener('input', renderSettings);
+$('clearkey').addEventListener('click', async () => {
+  const res = await window.grab.invoke('settings:save', { clearKey: true });
+  toast(res.ok ? 'API key removed' : res.error);
+  await refresh();
+});
+$('shortcut').addEventListener('click', () => setRecording(true));
+$('shortcut').addEventListener('blur', () => setRecording(false));
 $('resetkey').addEventListener('click', () => { form.shortcut = DEFAULT_SHORTCUT; renderSettings(); });
 $('getkey').addEventListener('click', () => window.grab.send('open:console'));
 $('signin').addEventListener('click', () => {
@@ -281,17 +305,18 @@ $('saveBtn').addEventListener('click', async () => {
   const st = $('status');
   if (res.ok) {
     $('key').value = '';
+    await refresh({ keepForm: false });
     st.textContent = 'Saved.'; st.className = 'status';
-    await refresh();
   } else { st.textContent = res.error; st.className = 'status bad'; }
+  if (!res.ok) setTimeout(() => { st.className = 'status'; renderSettings(); }, 6000);
 });
 
 window.addEventListener('keydown', (e) => {
   if (recording) {
     e.preventDefault();
-    if (e.key === 'Escape') { recording = false; renderSettings(); return; }
+    if (e.key === 'Escape') { setRecording(false); return; }
     const acc = toAccelerator(e);
-    if (acc) { form.shortcut = acc; recording = false; renderSettings(); $('status').textContent = 'Press Save changes to apply the new shortcut.'; }
+    if (acc) { form.shortcut = acc; setRecording(false); }
     return;
   }
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') { e.preventDefault(); show('history'); $('q').focus(); }
@@ -299,10 +324,10 @@ window.addEventListener('keydown', (e) => {
 
 // ---------- data ----------
 
-async function refresh() {
+async function refresh({ keepForm = isDirty() } = {}) {
   data = await window.grab.invoke('dash:data');
   const s = data.settings;
-  form = { backend: s.backend, model: s.model, objects: s.objects, history: s.history, openAtLogin: s.openAtLogin, opacity: s.opacity, shortcut: s.shortcut };
+  if (!keepForm) form = savedForm(s);
   const keys = pretty(s.shortcut);
   $('sideKey').textContent = keys.join(' ');
   $('heroKey1').textContent = keys.slice(0, -1).join(' + ') || keys[0];
@@ -315,7 +340,13 @@ async function refresh() {
 }
 
 window.grab.on('dash:tab', show);
-window.grab.on('dash:changed', async () => { await refresh(); if (selected) openEntry(selected); });
+window.grab.on('dash:changed', async (id) => {
+  await refresh();
+  if (!selected || id !== selected) return;
+  const top = $('histDetail').scrollTop;
+  await openEntry(selected);
+  $('histDetail').scrollTop = top;
+});
 window.addEventListener('resize', () => data.stats && renderChart(data.stats.days));
 
 show(tab);
