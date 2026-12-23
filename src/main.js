@@ -7,9 +7,12 @@ const fs = require('fs');
 const Anthropic = require('@anthropic-ai/sdk');
 const { findClaude, ClaudeCodeSession, openLogin, isLoggedIn, forgetLogin } = require('./claude-code');
 const settings = require('./config');
+const { Conversation } = require('./conversation');
 const uia = require('./uia');
 const { createHistory } = require('./history');
 
+const MAX_TOKENS = 8192;
+const ANSWER_SIZE = { width: 460, height: 360 };
 const MODELS = { fast: 'claude-haiku-5-5', smart: 'claude-sonnet-5-5' };
 const SYSTEM_PROMPT = [
   'You are Grab, a desktop assistant. The user circled a region of their screen; the image is that region.',
@@ -17,9 +20,6 @@ const SYSTEM_PROMPT = [
   'Use Markdown. Put code in fenced blocks with a language tag. Write math in LaTeX with $...$ or $$...$$.',
   'If asked to copy or transcribe text, return only the exact text, preserving line breaks, in a fenced block when it is code.',
 ].join(' ');
-const BRIEF_PROMPT = 'Summarize your previous answer in one or two short lines of plain text. No preamble, no lists, no headings.';
-const BRIEF_LABEL = 'Summary in 1-2 lines';
-
 // Tests and screenshots run against a throwaway folder, and must not touch the login item.
 const testDataDir = process.env.GRAB_DATA_DIR;
 if (testDataDir) app.setPath('userData', path.resolve(testDataDir));
@@ -111,12 +111,12 @@ function trayIcon() {
 
 function prettyShortcut(s) { return s.replace('CommandOrControl', 'Ctrl').replace('Control', 'Ctrl'); }
 
-function registerShortcut() {
+function registerShortcut({ quiet = false } = {}) {
   globalShortcut.unregisterAll();
   let ok = false;
   try { ok = globalShortcut.register(config.shortcut, startGrab); } catch { ok = false; }
   logLine(`shortcut ${config.shortcut} ${ok ? 'registered' : 'FAILED (taken by another app)'}`);
-  if (!ok) new Notification({ title: 'grab', body: `${prettyShortcut(config.shortcut)} is taken by another app. Pick another shortcut in the dashboard.` }).show();
+  if (!ok && !quiet) new Notification({ title: 'grab', body: `${prettyShortcut(config.shortcut)} is taken by another app. Pick another shortcut in the dashboard.` }).show();
   updateTray();
   return ok;
 }
@@ -128,7 +128,7 @@ function updateTray() {
     { label: `Grab now (${prettyShortcut(config.shortcut)})`, click: startGrab },
     { label: 'Open dashboard', click: () => openDashboard('home') },
     { type: 'separator' },
-    { label: 'Launch at login', type: 'checkbox', checked: !!config.openAtLogin, click: (i) => { config.openAtLogin = i.checked; saveConfig(); applyLoginItem(); } },
+    { label: 'Launch at login', type: 'checkbox', checked: !!config.openAtLogin, click: (i) => { config.openAtLogin = i.checked; saveConfig(); applyLoginItem(); dashboardChanged(); } },
     { type: 'separator' },
     { label: 'Quit grab', click: () => app.quit() },
   ]));
@@ -137,6 +137,10 @@ function updateTray() {
 // ---------- Claude Code warm start ----------
 
 function wantModel(m) { return MODELS[m] || MODELS.fast; }
+
+function newClaudeSession(bin, model) {
+  return new ClaudeCodeSession({ bin, binArgs: config.claudeArgs, model, system: SYSTEM_PROMPT, cwd: path.join(app.getPath('userData'), 'claude-work') });
+}
 
 function warmUp() {
   if (config.backend === 'api') return;
@@ -147,7 +151,7 @@ function warmUp() {
   dropWarm();
   const bin = claudeBin();
   if (!bin) return;
-  warm = new ClaudeCodeSession({ bin, binArgs: config.claudeArgs, model, system: SYSTEM_PROMPT, cwd: path.join(app.getPath('userData'), 'claude-work') });
+  warm = newClaudeSession(bin, model);
   warm.start();
 }
 
@@ -261,6 +265,7 @@ async function sendObjects(displays) {
 
 function hideOverlays() {
   overlayOpen = false;
+  captures.clear();
   for (const { win } of overlays.values()) {
     if (!win.isDestroyed()) { win.webContents.send('overlay:reset'); win.hide(); }
   }
@@ -270,7 +275,7 @@ function hideOverlays() {
 
 function createAnswer() {
   const opts = {
-    width: 460, height: 360, minWidth: 340, minHeight: 220, show: false, frame: false,
+    ...ANSWER_SIZE, minWidth: 340, minHeight: 220, show: false, frame: false,
     skipTaskbar: true, alwaysOnTop: true, resizable: true, maximizable: false, minimizable: false, fullscreenable: false,
     webPreferences: { preload },
   };
@@ -278,8 +283,9 @@ function createAnswer() {
   else Object.assign(opts, { backgroundColor: panelColor() });
   const win = new BrowserWindow(opts);
   win.setAlwaysOnTop(true, 'floating');
+  win.on('resized', () => { const [width, height] = win.getSize(); config.answerSize = { width, height }; saveConfig(); });
   win.loadFile(path.join(__dirname, 'renderer', 'answer.html'), { query: { glass: nativeGlass ? 'native' : 'frozen' } });
-  const A = { id: win.webContents.id, win, session: null, pinned: false, stream: null, fadeTimer: null };
+  const A = { id: win.webContents.id, win, session: null, pinned: false, fadeTimer: null };
   A.ready = new Promise((resolve) => win.webContents.once('did-finish-load', resolve));
   const sendBounds = () => { if (!win.isDestroyed()) win.webContents.send('answer:bounds', win.getBounds()); };
   win.on('move', sendBounds);
@@ -336,7 +342,7 @@ function fade(A, target) {
 }
 
 function endSession(A) {
-  if (A.stream) { try { A.stream.abort(); } catch { /* done */ } A.stream = null; }
+  A.session?.stop();
   A.session?.cc?.stop();
   A.session = null;
 }
@@ -353,24 +359,20 @@ function closeAnswer(A) {
     send(A, 'answer:reset');
     A.win.hide();
   }
-  if (![...answers.values()].some((a) => a.win.isVisible())) captures.clear();
 }
 
 async function openAnswer({ image, question, model, rect, displayId, backdrop, turns, historyId }) {
   const A = acquireAnswer();
   await A.ready;
   if (A.win.isDestroyed()) return null;
-  const base64 = image.split(',')[1];
-  const messages = [{ role: 'user', content: [
-    { type: 'image', source: { type: 'base64', media_type: 'image/png', data: base64 } },
-    { type: 'text', text: question },
-  ] }];
-  for (const [i, t] of (turns || []).entries()) {
-    if (i > 0) messages.push({ role: 'user', content: t.prompt || t.q });
-    messages.push({ role: 'assistant', content: t.a });
-  }
-  A.session = { model, image, question, messages, historyId: historyId || null, label: question };
-  A.win.setSize(460, 360);
+  const session = new Conversation({
+    image, question, model, turns, historyId, startStream, save: saveTurn,
+    emit: (ch, data) => { if (A.session === session) send(A, ch, data); },
+  });
+  A.session = session;
+  const { width, height } = { ...ANSWER_SIZE, ...config.answerSize };
+  const area = screen.getAllDisplays().find((d) => d.id === displayId)?.workArea || screen.getPrimaryDisplay().workArea;
+  A.win.setSize(Math.min(width, area.width - 40), Math.min(height, area.height - 40));
   if (rect) placeAnswer(A, rect, displayId);
   else A.win.center();
   A.win.setOpacity(config.opacity);
@@ -382,103 +384,58 @@ async function openAnswer({ image, question, model, rect, displayId, backdrop, t
   return A;
 }
 
-// ---------- turns ----------
+// ---------- replies ----------
 
-function streamApi(A, s, h) {
+function streamApi(s, h) {
   const key = getApiKey();
-  if (!key) { h.error('Add your Claude API key in the dashboard to get answers.', { needsKey: true }); return { abort() {} }; }
+  if (!key) { h.error('Add your Claude API key in the dashboard to get answers.', { needsKey: true }); return null; }
   const stream = new Anthropic({ apiKey: key }).messages.stream({
-    model: wantModel(s.model), max_tokens: 2048, system: SYSTEM_PROMPT, messages: s.messages,
+    model: wantModel(s.model), max_tokens: MAX_TOKENS, system: SYSTEM_PROMPT, messages: s.messages,
   });
   stream.on('text', h.text);
-  stream.finalMessage().then(h.done).catch((err) => {
-    if (err?.name === 'APIUserAbortError' || /abort/i.test(err?.message || '')) h.aborted();
+  stream.finalMessage().then((m) => h.done({ truncated: m.stop_reason === 'max_tokens' })).catch((err) => {
+    if (err instanceof Anthropic.APIUserAbortError) h.aborted();
     else h.error(friendlyError(err));
   });
-  return { abort: () => stream.abort() };
+  return stream;
 }
 
-function streamClaudeCode(A, s, h) {
+function streamClaudeCode(s, h) {
   const bin = claudeBin();
   if (!bin) {
     h.error('Claude Code was not found on this computer. Install the Claude desktop app, or switch to an API key in the dashboard.', { needsKey: true });
-    return { abort() {} };
+    return null;
   }
   const model = wantModel(s.model);
-  if (!s.cc || s.cc.model !== model) {
+  if (s.cc?.model !== model) {
     s.cc?.stop();
-    s.cc = takeWarm(model) || new ClaudeCodeSession({ bin, binArgs: config.claudeArgs, model, system: SYSTEM_PROMPT, cwd: path.join(app.getPath('userData'), 'claude-work') });
-    s.ccTurns = 0;
+    s.cc = takeWarm(model) || newClaudeSession(bin, model);
+    s.ccKnows = false;
   }
-  const msgs = s.messages;
-  const last = msgs[msgs.length - 1];
-  const lastText = textOf(last.content);
-  let content = last.content;
-  if (msgs.length > 1 && (!s.cc.alive() || s.ccTurns === 0)) {
-    const extra = typeof last.content === 'string' ? [] : last.content.filter((c) => c.type === 'image');
-    const past = msgs.slice(0, -1).map((m, i) => {
-      const text = typeof m.content === 'string' ? m.content : m.content.filter((c) => c.type === 'text').map((c) => c.text).join('\n');
-      return `${m.role === 'user' ? (i === 0 ? 'Question' : 'Follow-up') : 'Your answer'}: ${text}`;
-    }).join('\n\n');
-    content = [msgs[0].content[0], ...extra, { type: 'text', text: `Earlier in this conversation about the first image:\n\n${past}\n\nNew follow-up${extra.length ? ' (with the extra image attached)' : ''}: ${lastText}` }];
-  }
-  const cc = s.cc;
+  const { cc } = s;
+  const content = s.ccKnows && cc.alive() ? s.last.content : s.contentForNewProcess();
+  s.ccKnows = false;
   cc.ask(content, {
     text: h.text,
-    done: () => { s.ccTurns = (s.ccTurns || 0) + 1; h.done(); },
+    done: () => { s.ccKnows = true; h.done(); },
     error: (message) => {
-      s.ccTurns = 0;
-      if (needsLogin(message)) { forgetLogin(); h.error('Sign in to your Claude account to get answers.', { needsLogin: true }); } else h.error(String(message).split('\n')[0].slice(0, 220));
+      if (needsLogin(message)) { forgetLogin(); h.error('Sign in to your Claude account to get answers.', { needsLogin: true }); return; }
+      h.error(String(message).split('\n')[0].slice(0, 220));
     },
-    aborted: () => { s.ccTurns = 0; h.aborted(); },
+    aborted: h.aborted,
   });
   return { abort: () => cc.stop() };
 }
 
-function textOf(content) {
-  if (typeof content === 'string') return content;
-  const t = content.filter((c) => c.type === 'text');
-  return t.length ? t[t.length - 1].text : '';
-}
+const startStream = (s, h) => (config.backend === 'api' ? streamApi(s, h) : streamClaudeCode(s, h));
 
-function runTurn(A, { label, prompt } = {}) {
-  const s = A.session;
-  if (!s) return;
-  const turnId = Date.now();
-  s.turnId = turnId;
-  const t0 = Date.now();
-  let firstMs = null;
-  let text = '';
-  const mine = () => A.session === s && s.turnId === turnId;
-  const last = s.messages[s.messages.length - 1];
-  const q = label || textOf(last.content);
-  const finish = () => {
-    A.stream = null;
-    s.messages.push({ role: 'assistant', content: text });
-    send(A, 'answer:done', { turnId, firstMs, ms: Date.now() - t0 });
-    if (config.history) {
-      if (!s.historyId) s.historyId = history.create({ image: s.image, question: s.question, model: s.model, backend: config.backend }).id;
-      history.addTurn(s.historyId, { q, prompt: prompt || null, a: text, firstMs, ms: Date.now() - t0, model: s.model, ts: Date.now() });
-      if (dashWin && !dashWin.isDestroyed()) dashWin.webContents.send('dash:changed');
-    }
-  };
-  const h = {
-    text: (delta) => {
-      if (!mine()) return;
-      if (firstMs === null) firstMs = Date.now() - t0;
-      text += delta;
-      send(A, 'answer:delta', { turnId, delta });
-    },
-    done: () => { if (mine()) finish(); },
-    error: (message, extra = {}) => { if (!mine()) return; A.stream = null; send(A, 'answer:error', { message, ...extra }); },
-    aborted: () => {
-      if (!mine()) return;
-      if (text) finish();
-      else { A.stream = null; send(A, 'answer:error', { message: 'Stopped.' }); }
-    },
-  };
-  send(A, 'answer:start', { turnId });
-  A.stream = config.backend === 'api' ? streamApi(A, s, h) : streamClaudeCode(A, s, h);
+function saveTurn(s, turn) {
+  if (!config.history) return;
+  try {
+    if (!s.historyId) s.historyId = history.create({ image: s.image, question: s.question, model: turn.model, backend: config.backend }).id;
+    history.addTurn(s.historyId, turn);
+  } catch (err) { logLine(`history could not be saved: ${err.message}`); }
+  dashboardChanged(s.historyId);
 }
 
 function friendlyError(err) {
@@ -491,6 +448,10 @@ function friendlyError(err) {
 }
 
 // ---------- dashboard ----------
+
+function dashboardChanged(id = null) {
+  if (dashWin && !dashWin.isDestroyed()) dashWin.webContents.send('dash:changed', id);
+}
 
 function openDashboard(tab = 'home') {
   if (dashWin && !dashWin.isDestroyed()) {
@@ -507,7 +468,10 @@ function openDashboard(tab = 'home') {
   dashWin = new BrowserWindow(opts);
   dashWin.loadFile(path.join(__dirname, 'renderer', 'dashboard.html'), { query: { tab } });
   dashWin.once('ready-to-show', () => { dashWin.center(); dashWin.show(); });
-  dashWin.on('closed', () => { dashWin = null; });
+  dashWin.on('closed', () => {
+    dashWin = null;
+    if (!app.isQuitting && !globalShortcut.isRegistered(config.shortcut)) registerShortcut({ quiet: true });
+  });
   dashWin.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https?:\/\//.test(url)) shell.openExternal(url);
     return { action: 'deny' };
@@ -546,38 +510,16 @@ function registerIpc() {
 
   ipcMain.on('overlay:submit', (_e, payload) => {
     const { image, question, model, rect, displayId } = payload;
+    const backdrop = captures.get(displayId) || null;
     hideOverlays();
-    config.model = model; saveConfig();
-    openAnswer({ image, question, model, rect, displayId, backdrop: captures.get(displayId) || null }).then((A) => { if (A) runTurn(A); });
+    if (MODELS[model]) { config.model = model; saveConfig(); }
+    openAnswer({ image, question, model, rect, displayId, backdrop }).then((A) => A?.session.run());
   });
 
-  ipcMain.on('answer:followup', (e, payload) => {
-    const A = answerOf(e.sender);
-    const s = A?.session;
-    const question = String((typeof payload === 'string' ? payload : payload?.text) || '').trim();
-    const images = (Array.isArray(payload?.images) ? payload.images : [])
-      .filter((d) => typeof d === 'string' && d.startsWith('data:image/png;base64,')).slice(0, 4)
-      .map((d) => ({ type: 'image', source: { type: 'base64', media_type: 'image/png', data: d.split(',')[1] } }));
-    if (!s || !question) return;
-    const content = images.length ? [...images, { type: 'text', text: question }] : question;
-    const last = s.messages[s.messages.length - 1];
-    if (last.role === 'user' && s.messages.length > 1) s.messages.pop();
-    else if (last.role === 'user') { last.content = [last.content[0], ...images, { type: 'text', text: question }]; return runTurn(A); }
-    s.messages.push({ role: 'user', content });
-    runTurn(A);
-  });
-
-  ipcMain.on('answer:brief', (e) => {
-    const A = answerOf(e.sender);
-    const s = A?.session;
-    if (!s || A.stream) return;
-    if (s.messages[s.messages.length - 1].role === 'user' && s.messages.length > 1) s.messages.pop();
-    s.messages.push({ role: 'user', content: BRIEF_PROMPT });
-    runTurn(A, { label: BRIEF_LABEL, prompt: BRIEF_PROMPT });
-  });
-
-  ipcMain.on('answer:retry', (e) => { const A = answerOf(e.sender); if (A?.session) runTurn(A); });
-  ipcMain.on('answer:stop', (e) => { const A = answerOf(e.sender); if (A?.stream) { try { A.stream.abort(); } catch { /* done */ } } });
+  ipcMain.on('answer:followup', (e, payload) => answerOf(e.sender)?.session?.followUp(payload?.text, payload?.images));
+  ipcMain.on('answer:brief', (e) => answerOf(e.sender)?.session?.brief());
+  ipcMain.on('answer:retry', (e) => answerOf(e.sender)?.session?.retry());
+  ipcMain.on('answer:stop', (e) => answerOf(e.sender)?.session?.stop());
   ipcMain.on('answer:close', (e) => { const A = answerOf(e.sender); if (A) closeAnswer(A); });
   ipcMain.on('answer:model', (e, model) => {
     const A = answerOf(e.sender);
@@ -607,41 +549,52 @@ function registerIpc() {
 
   ipcMain.handle('answer:save', async (e, markdown) => {
     const A = answerOf(e.sender);
-    const dir = config.notesDir || path.join(app.getPath('documents'), 'Grab notes');
-    fs.mkdirSync(dir, { recursive: true });
-    const stamp = new Date().toISOString().replace(/[:T]/g, '-').slice(0, 19);
-    const res = await dialog.showSaveDialog(A?.win, {
-      title: 'Save answer as note', defaultPath: path.join(dir, `grab-${stamp}.md`),
-      filters: [{ name: 'Markdown', extensions: ['md'] }],
-    });
-    if (res.canceled || !res.filePath) return { ok: false };
-    const imgName = path.basename(res.filePath, '.md') + '.png';
-    let body = markdown;
-    if (A?.session?.image) {
-      fs.writeFileSync(path.join(path.dirname(res.filePath), imgName), Buffer.from(A.session.image.split(',')[1], 'base64'));
-      body = `![grab](${imgName})\n\n${markdown}`;
+    if (!A) return { ok: false };
+    const image = A.session?.image;
+    const now = new Date();
+    const stamp = new Date(now - now.getTimezoneOffset() * 60000).toISOString().replace(/[:T]/g, '-').slice(0, 19);
+    try {
+      const res = await dialog.showSaveDialog(A.win, {
+        title: 'Save answer as note', defaultPath: path.join(config.notesDir || app.getPath('documents'), `grab-${stamp}.md`),
+        filters: [{ name: 'Markdown', extensions: ['md'] }],
+      });
+      if (res.canceled || !res.filePath) return { ok: false };
+      const { dir, name } = path.parse(res.filePath);
+      let body = markdown;
+      if (image) {
+        fs.writeFileSync(path.join(dir, `${name}.png`), Buffer.from(image.split(',')[1], 'base64'));
+        body = `![capture](<${name}.png>)\n\n${markdown}`;
+      }
+      fs.writeFileSync(res.filePath, body);
+      config.notesDir = dir; saveConfig();
+      return { ok: true };
+    } catch (err) {
+      logLine(`note could not be saved: ${err.message}`);
+      return { ok: false, error: 'The note could not be saved there. Try another folder.' };
     }
-    fs.writeFileSync(res.filePath, body);
-    config.notesDir = path.dirname(res.filePath); saveConfig();
-    return { ok: true, path: res.filePath };
   });
 
   ipcMain.handle('settings:get', () => settingsSnapshot());
+  ipcMain.on('settings:recording', (_e, on) => { if (on) globalShortcut.unregisterAll(); else registerShortcut({ quiet: true }); });
   ipcMain.handle('settings:save', (_e, s) => {
     try {
+      // The shortcut is the only part that can be refused, so it goes first: either everything is saved or nothing is.
+      const prev = config.shortcut;
+      if (s.shortcut && s.shortcut !== prev) {
+        if (!settings.isUsableShortcut(s.shortcut)) return { ok: false, error: 'A shortcut needs Ctrl, Alt or the Windows key.' };
+        config.shortcut = s.shortcut;
+        if (!registerShortcut({ quiet: true })) {
+          config.shortcut = prev;
+          registerShortcut({ quiet: true });
+          return { ok: false, error: `${prettyShortcut(s.shortcut)} could not be registered. Another app is using it.` };
+        }
+      }
       if (typeof s.apiKey === 'string' && s.apiKey.trim()) setApiKey(s.apiKey.trim());
       if (s.clearKey) setApiKey('');
-      if (s.model && MODELS[s.model]) config.model = s.model;
+      if (MODELS[s.model]) config.model = s.model;
       if (s.backend === 'api' || s.backend === 'claude') config.backend = s.backend;
       for (const k of ['openAtLogin', 'history', 'objects']) if (typeof s[k] === 'boolean') config[k] = s[k];
       if (typeof s.opacity === 'number') config.opacity = settings.clampOpacity(s.opacity);
-      const prev = config.shortcut;
-      if (s.shortcut) config.shortcut = s.shortcut;
-      const ok = registerShortcut();
-      if (!ok && s.shortcut && s.shortcut !== prev) {
-        config.shortcut = prev; registerShortcut();
-        return { ok: false, error: `${prettyShortcut(s.shortcut)} could not be registered. Another app is using it.` };
-      }
       if (config.backend === 'api') dropWarm();
       saveConfig(); applyLoginItem(); updateTray();
       return { ok: true };
@@ -663,10 +616,10 @@ function registerIpc() {
   ipcMain.handle('dash:delete', (_e, id) => { history.remove(id); return true; });
   ipcMain.handle('dash:favorite', (_e, id) => history.toggleFavorite(id));
   ipcMain.handle('dash:clear', () => { history.clear(); return true; });
-  ipcMain.on('dash:reopen', (_e, id) => {
+  ipcMain.handle('dash:reopen', async (_e, id) => {
     const e = history.get(id);
-    if (!e?.image) return;
-    openAnswer({ image: e.image, question: e.question, model: e.model, turns: e.turns, historyId: e.id });
+    if (!e?.image) return false;
+    return !!await openAnswer({ image: e.image, question: e.question, model: e.model, turns: e.turns, historyId: e.id });
   });
   ipcMain.on('dash:grab', () => {
     if (dashWin && !dashWin.isDestroyed()) dashWin.minimize();

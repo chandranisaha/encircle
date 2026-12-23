@@ -30,6 +30,7 @@ let image = null;
 let renderQueued = false;
 let idleTimer = null;
 let faded = false;
+let inside = false;
 let toastTimer = null;
 
 function placeBackdrop(win) {
@@ -166,7 +167,7 @@ function renderAttachments() {
   attachments.forEach((src, i) => {
     const chip = document.createElement('div');
     chip.className = 'chip-img';
-    chip.innerHTML = `<img src="${src}" alt=""><button title="Remove"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>`;
+    chip.innerHTML = `<img src="${src}" alt=""><button title="Remove" aria-label="Remove image"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>`;
     chip.querySelector('button').addEventListener('click', () => { attachments.splice(i, 1); renderAttachments(); follow.focus(); });
     attachEl.appendChild(chip);
   });
@@ -240,6 +241,7 @@ function setPinned(v) {
   pinned = v;
   pinBtn.classList.toggle('on', v);
   document.body.classList.toggle('pinned', v);
+  pinBtn.setAttribute('aria-pressed', v);
   pinBtn.title = v ? 'Unpin (Ctrl+P)' : 'Pin (Ctrl+P)';
   window.grab.send('answer:pin', v);
   toast(v ? 'Pinned: stays on top, never fades, new grabs open beside it' : 'Unpinned');
@@ -263,7 +265,7 @@ function setSlider(v) {
 
 function armIdle() {
   clearTimeout(idleTimer);
-  if (pinned || busy) return;
+  if (pinned || busy || inside) return;
   idleTimer = setTimeout(() => {
     if (pinned || busy || !menu.hidden || (document.activeElement === follow && follow.value)) return;
     faded = true;
@@ -276,7 +278,7 @@ function wake() {
   armIdle();
 }
 
-const toggleMenu = (show = menu.hidden) => { menu.hidden = !show; $('more').classList.toggle('on', show); };
+const toggleMenu = (show = menu.hidden) => { menu.hidden = !show; $('more').setAttribute('aria-expanded', show); $('more').classList.toggle('on', show); };
 
 $('brand').addEventListener('click', () => window.grab.send('dashboard:open', 'home'));
 $('close').addEventListener('click', () => window.grab.send('answer:close'));
@@ -298,6 +300,7 @@ menu.addEventListener('click', async (e) => {
     if (!md) return;
     const res = await window.grab.invoke('answer:save', md);
     if (res?.ok) toast('Saved note');
+    else if (res?.error) toast(res.error);
   }
 });
 
@@ -324,7 +327,10 @@ window.addEventListener('keydown', (e) => {
 });
 
 ['mousemove', 'mousedown', 'keydown', 'wheel'].forEach((ev) => window.addEventListener(ev, wake, { passive: true }));
-document.addEventListener('mouseenter', wake);
+// Never fade while the pointer rests on the window: someone is probably reading.
+document.documentElement.addEventListener('mouseenter', () => { inside = true; wake(); });
+document.documentElement.addEventListener('mouseleave', () => { inside = false; armIdle(); });
+window.addEventListener('mousemove', () => { inside = true; }, { passive: true });
 
 const fmtMs = (ms) => (ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(1)} s`);
 const metaText = (m, firstMs) => `${m === 'smart' ? 'Sonnet' : 'Haiku'}, first words in ${fmtMs(firstMs)}`;
@@ -334,6 +340,9 @@ window.grab.on('answer:open', (data) => {
   turns = [];
   current = null;
   faded = false;
+  inside = false;
+  attachments = [];
+  renderAttachments();
   pinned = false;
   pinBtn.classList.remove('on');
   document.body.classList.remove('pinned');
@@ -371,9 +380,9 @@ window.grab.on('answer:delta', ({ delta }) => {
   queuePaint();
 });
 
-window.grab.on('answer:done', ({ firstMs, ms }) => {
+window.grab.on('answer:done', ({ firstMs, ms, model: used, truncated }) => {
   if (current) {
-    current.meta = metaText(model, firstMs ?? ms);
+    current.meta = metaText(used, firstMs ?? ms) + (truncated ? '. Cut off at the length limit; ask it to continue' : '');
     paint(current);
   }
   setBusy(false);
@@ -381,7 +390,7 @@ window.grab.on('answer:done', ({ firstMs, ms }) => {
 
 window.grab.on('answer:error', (err) => {
   if (current) {
-    if (!(/abort/i.test(err.message) && current.text)) current.error = err;
+    current.error = err;
     paint(current);
   }
   setBusy(false);

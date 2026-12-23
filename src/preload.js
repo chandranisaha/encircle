@@ -5,11 +5,11 @@ const SEND = new Set([
   'answer:followup', 'answer:brief', 'answer:retry', 'answer:stop', 'answer:close', 'answer:pin', 'answer:opacity',
   'answer:idle', 'answer:active', 'answer:model', 'answer:grab', 'clipboard:write',
   'dashboard:open', 'settings:open', 'claude:login', 'open:console',
-  'dash:reopen', 'dash:grab', 'dash:close', 'dash:minimize',
+  'settings:recording', 'dash:grab', 'dash:close', 'dash:minimize',
 ]);
 const INVOKE = new Set([
   'overlay:elements', 'answer:save', 'settings:get', 'settings:save', 'settings:test-key',
-  'dash:data', 'dash:entry', 'dash:delete', 'dash:favorite', 'dash:clear',
+  'dash:data', 'dash:entry', 'dash:delete', 'dash:favorite', 'dash:clear', 'dash:reopen',
 ]);
 const ON = new Set([
   'overlay:open', 'overlay:reset', 'overlay:clear-selection', 'overlay:objects',
