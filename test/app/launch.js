@@ -34,8 +34,9 @@ async function launch(t, { config = {}, env = {}, dataDir } = {}) {
     const p = spawn(electronPath, [root, ...args], { env: fullEnv, stdio: 'ignore' });
     p.on('exit', resolve);
   });
+  const restoreDashboard = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes('dashboard.html'))?.restore());
   const saved = (name) => JSON.parse(fs.readFileSync(path.join(dir, name), 'utf8'));
-  return { app, dir, page, visible, log, secondCopy, saved };
+  return { app, dir, page, visible, log, secondCopy, saved, restoreDashboard };
 }
 
 async function until(check, what, ms = 8000) {
@@ -48,7 +49,7 @@ async function until(check, what, ms = 8000) {
 }
 
 // Selects a box on the frozen screen and asks a question. Returns the answer window.
-async function capture({ page, visible }, question) {
+async function capture({ page, visible, restoreDashboard }, question) {
   await (await page('dashboard')).evaluate(() => window.grab.send('dash:grab'));
   await until(async () => (await visible()).includes('overlay'), 'the capture screen');
   const overlay = await page('overlay');
@@ -59,6 +60,8 @@ async function capture({ page, visible }, question) {
   await overlay.fill('#q', question);
   await overlay.keyboard.press('Enter');
   await until(async () => (await visible()).includes('answer'), 'the answer window');
+  // A capture minimises the dashboard, and Windows slows minimised windows down.
+  await restoreDashboard();
   return page('answer');
 }
 

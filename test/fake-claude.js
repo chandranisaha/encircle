@@ -16,6 +16,11 @@ process.stdin.on('data', (d) => {
     if (text.includes('please crash')) { process.stderr.write('it broke'); process.exit(3); }
     if (text.includes('please fail')) { say({ type: 'result', is_error: true, result: 'Not logged in' }); continue; }
     const delta = (t) => say({ type: 'stream_event', event: { type: 'content_block_delta', delta: { type: 'text_delta', text: t } } });
+    if (text.includes('please format')) {
+      delta('It uses $E = mc^2$, see [the docs](https://example.com/docs).\n\n```js\nconst answer = 42;\n```\n');
+      say({ type: 'result', is_error: false });
+      continue;
+    }
     delta('You said: ');
     if (text.includes('please hang')) continue;
     delta(text);
