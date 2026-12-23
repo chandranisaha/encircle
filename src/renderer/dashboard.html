@@ -13,7 +13,7 @@
     <aside class="side">
       <div class="side-top drag">
         <div class="brand">
-          <svg class="brand-mark" viewBox="0 0 24 24"><defs><linearGradient id="gb" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f3e8ff"/><stop offset=".5" stop-color="#a855f7"/><stop offset="1" stop-color="#6d28d9"/></linearGradient></defs><circle cx="12" cy="12" r="8.5" fill="none" stroke="url(#gb)" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="44 9.4" transform="rotate(-50 12 12)"/><circle cx="12" cy="12" r="3" fill="url(#gb)"/></svg>
+          <svg class="brand-mark" viewBox="0 0 24 24"><defs><linearGradient id="gb" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#d9d3ff"/><stop offset="1" stop-color="#7c6af7"/></linearGradient></defs><circle cx="12" cy="12" r="8.5" fill="none" stroke="url(#gb)" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="44 9.4" transform="rotate(-50 12 12)"/><circle cx="12" cy="12" r="3" fill="url(#gb)"/></svg>
           <span class="brand-word">grab</span>
         </div>
       </div>
@@ -42,22 +42,18 @@
 
       <div class="page" id="page-home">
         <div class="hero">
-          <div class="hero-text">
-            <div class="hero-word">grab</div>
+          <div class="hero-word" aria-label="grab">grab</div>
+          <div class="hero-side">
             <p>Select anything on your screen and ask Claude about it. Click an object, circle it, or drag a box.</p>
-            <div class="hero-keys"><kbd id="heroKey1">Ctrl</kbd><span>+</span><kbd id="heroKey2">Q</kbd><span class="muted">from any app</span></div>
-          </div>
-          <div class="hero-art" aria-hidden="true">
-            <div class="orb"></div>
-            <svg viewBox="0 0 200 200"><defs><linearGradient id="gh" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f3e8ff"/><stop offset=".5" stop-color="#a855f7"/><stop offset="1" stop-color="#6d28d9"/></linearGradient></defs><circle cx="100" cy="100" r="64" fill="none" stroke="url(#gh)" stroke-width="10" stroke-linecap="round" stroke-dasharray="340 62" transform="rotate(-50 100 100)"/><circle cx="100" cy="100" r="20" fill="url(#gh)"/></svg>
+            <div class="hero-keys"><kbd id="heroKey1">Ctrl</kbd><kbd id="heroKey2">Q</kbd><span>in any app</span></div>
           </div>
         </div>
 
         <div class="tiles">
-          <div class="tile"><span class="lbl">Today</span><b id="stToday">0</b><span class="sub">grabs</span></div>
-          <div class="tile"><span class="lbl">Last 7 days</span><b id="stWeek">0</b><span class="sub">grabs</span></div>
-          <div class="tile"><span class="lbl">All time</span><b id="stTotal">0</b><span class="sub" id="stFollow">0 follow-ups</span></div>
-          <div class="tile"><span class="lbl">Time to first words</span><b id="stFirst">–</b><span class="sub">median</span></div>
+          <div class="tile"><b id="stToday">0</b><span class="lbl">grabs today</span></div>
+          <div class="tile"><b id="stWeek">0</b><span class="lbl">in the last 7 days</span></div>
+          <div class="tile"><b id="stTotal">0</b><span class="lbl" id="stFollow">all time</span></div>
+          <div class="tile"><b id="stFirst">–</b><span class="lbl">median time to first words</span></div>
         </div>
 
         <div class="row2">

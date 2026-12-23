@@ -77,7 +77,7 @@ function renderHome() {
   $('stToday').textContent = st.today;
   $('stWeek').textContent = st.week;
   $('stTotal').textContent = st.total;
-  $('stFollow').textContent = `${st.followups} follow-up${st.followups === 1 ? '' : 's'}`;
+  $('stFollow').textContent = `all time, plus ${st.followups} follow-up${st.followups === 1 ? '' : 's'}`;
   $('stFirst').textContent = fmtMs(st.medianFirstMs);
   $('stFast').textContent = st.fast;
   $('stSmart').textContent = st.smart;
@@ -86,7 +86,7 @@ function renderHome() {
   $('recent').innerHTML = recent.length ? recent.map((e) => `
     <button class="rcard" data-open="${e.id}">
       <div class="img" style="background-image:url('${e.thumb}')"></div>
-      <div class="body"><div class="qq">${esc(e.question)}</div><div class="aa">${esc(snippet(e.answer)) || '<span class="muted">No answer saved</span>'}</div><div class="when">${ago(e.ts)} · ${e.model === 'smart' ? 'Smart' : 'Fast'}</div></div>
+      <div class="body"><div class="qq">${esc(e.question)}</div><div class="aa">${esc(snippet(e.answer)) || '<span class="muted">No answer saved</span>'}</div><div class="when">${ago(e.ts)}, ${e.model === 'smart' ? 'Smart' : 'Fast'}</div></div>
     </button>`).join('')
     : `<div class="empty">No grabs yet. Press <kbd>${pretty(data.settings.shortcut).join('</kbd> + <kbd>')}</kbd> anywhere, then click, circle or drag over something.</div>`;
 }
@@ -172,7 +172,7 @@ async function openEntry(id) {
       <button class="btn ${e.favorite ? 'on' : ''}" data-act="fav"><svg viewBox="0 0 24 24"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg>${e.favorite ? 'Starred' : 'Star'}</button>
       <button class="btn ghost danger" data-act="del"><svg viewBox="0 0 24 24"><path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12"/></svg>Delete</button>
     </div>
-    <div class="d-meta">${new Date(e.ts).toLocaleString()} · ${e.model === 'smart' ? 'Smart (Sonnet)' : 'Fast (Haiku)'} · ${e.width}×${e.height}px${turns[0].firstMs != null ? ` · first words ${fmtMs(turns[0].firstMs)}` : ''}</div>
+    <div class="d-meta">${new Date(e.ts).toLocaleString()}, ${e.model === 'smart' ? 'Smart (Sonnet)' : 'Fast (Haiku)'}, ${e.width}×${e.height} px${turns[0].firstMs != null ? `, first words in ${fmtMs(turns[0].firstMs)}` : ''}</div>
     ${turns.map((t) => `<div class="d-turn"><div class="d-q">${esc(t.q)}</div><div class="md">${md(t.a)}</div></div>`).join('')}`;
   $('histDetail').dataset.id = id;
   $('histDetail').dataset.answer = turns[turns.length - 1].a || '';
