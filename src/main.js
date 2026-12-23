@@ -31,10 +31,6 @@ function logLine(msg) {
 process.on('uncaughtException', (err) => logLine(`uncaught: ${err?.stack || err}`));
 process.on('unhandledRejection', (err) => logLine(`unhandled rejection: ${err?.stack || err}`));
 
-if (!app.requestSingleInstanceLock()) {
-  app.quit();
-}
-
 const preload = path.join(__dirname, 'preload.js');
 const configPath = () => path.join(app.getPath('userData'), 'config.json');
 const nativeGlass = process.platform === 'darwin';
@@ -76,9 +72,8 @@ const claudeBin = () => findClaude(config.claudePath);
 const needsLogin = (msg) => /authenticat|log ?in|oauth|not logged|credential|401|unauthori/i.test(msg || '');
 
 function applyLoginItem() {
-  const opts = { openAtLogin: !!config.openAtLogin };
-  if (!app.isPackaged) Object.assign(opts, { path: process.execPath, args: [path.resolve(__dirname, '..')] });
-  app.setLoginItemSettings(opts);
+  const args = app.isPackaged ? ['--background'] : [`"${path.resolve(__dirname, '..')}"`, '--background'];
+  app.setLoginItemSettings({ openAtLogin: !!config.openAtLogin, path: process.execPath, args });
 }
 
 function makeThumb(dataUrl) {
@@ -181,7 +176,7 @@ function syncOverlays() {
   const displays = screen.getAllDisplays();
   const ids = new Set(displays.map((d) => d.id));
   for (const [id, entry] of overlays) {
-    if (!ids.has(id)) { app.isQuitting = true; entry.win.destroy(); app.isQuitting = false; overlays.delete(id); }
+    if (!ids.has(id)) { entry.win.destroy(); overlays.delete(id); }
   }
   for (const d of displays) {
     if (!overlays.has(d.id)) overlays.set(d.id, { win: createOverlay(d), display: d });
@@ -345,7 +340,7 @@ function closeAnswer(A) {
   const spares = [...answers.values()].filter((a) => a !== A && !a.win.isDestroyed() && !a.pinned && !a.win.isVisible());
   if (spares.length) {
     answers.delete(A.id);
-    app.isQuitting = true; A.win.destroy(); app.isQuitting = false;
+    A.win.destroy();
   } else {
     send(A, 'answer:reset');
     A.win.hide();
@@ -673,18 +668,13 @@ function registerIpc() {
   ipcMain.on('dash:minimize', () => dashWin?.minimize());
 }
 
-app.on('second-instance', (_e, argv) => {
-  if (argv.includes('--background')) return;
-  startGrab();
-});
-
 async function isConnected() {
   if (config.backend === 'api') return !!getApiKey();
   const bin = claudeBin();
   return !!bin && isLoggedIn(bin, config.claudeArgs);
 }
 
-app.whenReady().then(() => {
+function start() {
   logLine(`started pid=${process.pid} argv=${process.argv.slice(1).join(' ')}`);
   powerMonitor.on('resume', () => { logLine('resumed from sleep'); registerShortcut(); });
   powerMonitor.on('unlock-screen', () => { if (!globalShortcut.isRegistered(config.shortcut)) registerShortcut(); });
@@ -710,9 +700,20 @@ app.whenReady().then(() => {
     for (const w of [dashWin, ...[...answers.values()].map((a) => a.win)]) if (w && !w.isDestroyed()) w.setBackgroundColor(panelColor());
   });
   isConnected().then((ok) => { if (!ok) openDashboard('settings'); });
-  if (process.argv.includes('--grab-now')) setTimeout(startGrab, 800);
-});
+}
 
-app.on('window-all-closed', (e) => e.preventDefault());
-app.on('before-quit', () => { app.isQuitting = true; for (const A of answers.values()) endSession(A); dropWarm(); uia.stop(); });
-app.on('will-quit', () => { logLine('quitting'); globalShortcut.unregisterAll(); });
+// quit() only asks Electron to quit; code after it still runs. So a second copy must not reach start().
+if (app.requestSingleInstanceLock()) {
+  app.on('second-instance', (_e, argv) => { if (!argv.includes('--background')) openDashboard('home'); });
+  app.on('window-all-closed', () => { /* keep running in the tray */ });
+  app.on('before-quit', () => {
+    app.isQuitting = true;
+    for (const A of answers.values()) endSession(A);
+    dropWarm();
+    uia.stop();
+  });
+  app.on('will-quit', () => { logLine('quitting'); globalShortcut.unregisterAll(); });
+  app.whenReady().then(start);
+} else {
+  app.quit();
+}
