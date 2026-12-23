@@ -20,6 +20,11 @@ const SYSTEM_PROMPT = [
 const BRIEF_PROMPT = 'Summarize your previous answer in one or two short lines of plain text. No preamble, no lists, no headings.';
 const BRIEF_LABEL = 'Summary in 1-2 lines';
 
+// Tests and screenshots run against a throwaway folder, and must not touch the login item.
+const testDataDir = process.env.GRAB_DATA_DIR;
+if (testDataDir) app.setPath('userData', path.resolve(testDataDir));
+const testScreen = testDataDir && process.env.GRAB_FAKE_SCREEN;
+
 function logLine(msg) {
   try {
     const file = path.join(app.getPath('userData'), 'grab.log');
@@ -72,6 +77,7 @@ const claudeBin = () => findClaude(config.claudePath);
 const needsLogin = (msg) => /authenticat|log ?in|oauth|not logged|credential|401|unauthori/i.test(msg || '');
 
 function applyLoginItem() {
+  if (testDataDir) return;
   const args = app.isPackaged ? ['--background'] : [`"${path.resolve(__dirname, '..')}"`, '--background'];
   app.setLoginItemSettings({ openAtLogin: !!config.openAtLogin, path: process.execPath, args });
 }
@@ -207,7 +213,9 @@ async function startGrab() {
     const displays = screen.getAllDisplays();
     const maxW = Math.max(...displays.map((d) => Math.round(d.bounds.width * d.scaleFactor)));
     const maxH = Math.max(...displays.map((d) => Math.round(d.bounds.height * d.scaleFactor)));
-    const sources = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: maxW, height: maxH } });
+    const sources = testScreen
+      ? displays.map((d) => ({ display_id: String(d.id), thumbnail: nativeImage.createFromPath(testScreen) }))
+      : await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: maxW, height: maxH } });
     const focusDisplay = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
     const pending = [];
     captures.clear();

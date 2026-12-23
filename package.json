@@ -7,6 +7,7 @@
   "scripts": {
     "build": "node scripts/build.js",
     "test": "node --test --test-timeout=20000 \"test/*.test.js\"",
+    "test:app": "node --test --test-timeout=60000 \"test/app/*.test.js\"",
     "start": "node scripts/build.js && electron .",
     "dist": "node scripts/build.js && electron-builder --win nsis"
   },
@@ -21,16 +22,37 @@
   "devDependencies": {
     "electron": "^45.5.0",
     "electron-builder": "^26.18.0",
-    "esbuild": "^0.28.2"
+    "esbuild": "^0.28.2",
+    "playwright-core": "^1.66.1"
   },
   "build": {
     "appId": "app.grab.desktop",
     "productName": "Grab",
-    "files": ["src/**/*", "!src/vendor-entry.js", "package.json"],
-    "asarUnpack": ["src/native/**"],
-    "directories": { "buildResources": "build" },
-    "win": { "target": "nsis", "icon": "build/icon.png" },
-    "nsis": { "oneClick": true, "perMachine": false, "runAfterFinish": true, "createDesktopShortcut": false, "createStartMenuShortcut": true },
-    "mac": { "target": "dmg", "category": "public.app-category.productivity" }
+    "files": [
+      "src/**/*",
+      "!src/vendor-entry.js",
+      "package.json"
+    ],
+    "asarUnpack": [
+      "src/native/**"
+    ],
+    "directories": {
+      "buildResources": "build"
+    },
+    "win": {
+      "target": "nsis",
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "runAfterFinish": true,
+      "createDesktopShortcut": false,
+      "createStartMenuShortcut": true
+    },
+    "mac": {
+      "target": "dmg",
+      "category": "public.app-category.productivity"
+    }
   }
 }
