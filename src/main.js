@@ -5,7 +5,7 @@ const {
 const path = require('path');
 const fs = require('fs');
 const Anthropic = require('@anthropic-ai/sdk');
-const { findClaude, ClaudeCodeSession, openLogin, authStatus } = require('./claude-code');
+const { findClaude, ClaudeCodeSession, openLogin, isLoggedIn, forgetLogin } = require('./claude-code');
 const settings = require('./config');
 const uia = require('./uia');
 const { createHistory } = require('./history');
@@ -146,7 +146,7 @@ function warmUp() {
   dropWarm();
   const bin = claudeBin();
   if (!bin) return;
-  warm = new ClaudeCodeSession({ bin, model, system: SYSTEM_PROMPT, cwd: path.join(app.getPath('userData'), 'claude-work') });
+  warm = new ClaudeCodeSession({ bin, binArgs: config.claudeArgs, model, system: SYSTEM_PROMPT, cwd: path.join(app.getPath('userData'), 'claude-work') });
   warm.start();
 }
 
@@ -404,7 +404,7 @@ function streamClaudeCode(A, s, h) {
   const model = wantModel(s.model);
   if (!s.cc || s.cc.model !== model) {
     s.cc?.stop();
-    s.cc = takeWarm(model) || new ClaudeCodeSession({ bin, model, system: SYSTEM_PROMPT, cwd: path.join(app.getPath('userData'), 'claude-work') });
+    s.cc = takeWarm(model) || new ClaudeCodeSession({ bin, binArgs: config.claudeArgs, model, system: SYSTEM_PROMPT, cwd: path.join(app.getPath('userData'), 'claude-work') });
     s.ccTurns = 0;
   }
   const msgs = s.messages;
@@ -425,8 +425,7 @@ function streamClaudeCode(A, s, h) {
     done: () => { s.ccTurns = (s.ccTurns || 0) + 1; h.done(); },
     error: (message) => {
       s.ccTurns = 0;
-      if (needsLogin(message)) h.error('Sign in to your Claude account to get answers.', { needsLogin: true });
-      else h.error(String(message).split('\n')[0].slice(0, 220));
+      if (needsLogin(message)) { forgetLogin(); h.error('Sign in to your Claude account to get answers.', { needsLogin: true }); } else h.error(String(message).split('\n')[0].slice(0, 220));
     },
     aborted: () => { s.ccTurns = 0; h.aborted(); },
   });
@@ -513,11 +512,11 @@ function openDashboard(tab = 'home') {
   dashWin.webContents.on('will-navigate', (e) => e.preventDefault());
 }
 
-function settingsSnapshot() {
+async function settingsSnapshot() {
   const bin = claudeBin();
-  const auth = bin ? authStatus(bin) : { loggedIn: false };
+  const loggedIn = !!bin && await isLoggedIn(bin, config.claudeArgs);
   return {
-    backend: config.backend, claudeFound: !!bin, claudeLoggedIn: auth.loggedIn,
+    backend: config.backend, claudeFound: !!bin, claudeLoggedIn: loggedIn,
     hasKey: !!getApiKey(), keyFromEnv: !config.apiKeyEnc && !!process.env.ANTHROPIC_API_KEY,
     shortcut: config.shortcut, model: config.model, openAtLogin: !!config.openAtLogin,
     history: !!config.history, objects: !!config.objects, opacity: config.opacity, platform: process.platform,
@@ -600,7 +599,7 @@ function registerIpc() {
   ipcMain.on('clipboard:write', (_e, text) => clipboard.writeText(String(text)));
   ipcMain.on('dashboard:open', (_e, tab) => openDashboard(tab || 'home'));
   ipcMain.on('settings:open', () => openDashboard('settings'));
-  ipcMain.on('claude:login', () => { const bin = claudeBin(); if (bin) openLogin(bin); });
+  ipcMain.on('claude:login', () => { const bin = claudeBin(); if (bin) { forgetLogin(); openLogin(bin); } });
   ipcMain.on('open:console', () => shell.openExternal('https://console.anthropic.com/settings/keys'));
 
   ipcMain.handle('answer:save', async (e, markdown) => {
@@ -656,7 +655,7 @@ function registerIpc() {
     }
   });
 
-  ipcMain.handle('dash:data', () => ({ stats: history.stats(), list: history.list(), settings: settingsSnapshot() }));
+  ipcMain.handle('dash:data', async () => ({ settings: await settingsSnapshot(), stats: history.stats(), list: history.list() }));
   ipcMain.handle('dash:entry', (_e, id) => history.get(id));
   ipcMain.handle('dash:delete', (_e, id) => { history.remove(id); return true; });
   ipcMain.handle('dash:favorite', (_e, id) => history.toggleFavorite(id));
@@ -678,6 +677,12 @@ app.on('second-instance', (_e, argv) => {
   if (argv.includes('--background')) return;
   startGrab();
 });
+
+async function isConnected() {
+  if (config.backend === 'api') return !!getApiKey();
+  const bin = claudeBin();
+  return !!bin && isLoggedIn(bin, config.claudeArgs);
+}
 
 app.whenReady().then(() => {
   logLine(`started pid=${process.pid} argv=${process.argv.slice(1).join(' ')}`);
@@ -704,9 +709,7 @@ app.whenReady().then(() => {
     if (nativeGlass) return;
     for (const w of [dashWin, ...[...answers.values()].map((a) => a.win)]) if (w && !w.isDestroyed()) w.setBackgroundColor(panelColor());
   });
-  const bin = claudeBin();
-  const ready = config.backend === 'api' ? !!getApiKey() : !!bin && authStatus(bin).loggedIn;
-  if (!ready) openDashboard('settings');
+  isConnected().then((ok) => { if (!ok) openDashboard('settings'); });
   if (process.argv.includes('--grab-now')) setTimeout(startGrab, 800);
 });
 
