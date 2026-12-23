@@ -8,6 +8,7 @@ const Anthropic = require('@anthropic-ai/sdk');
 const { findClaude, ClaudeCodeSession, openLogin, isLoggedIn, forgetLogin } = require('./claude-code');
 const settings = require('./config');
 const { Conversation } = require('./conversation');
+const { copyOldData } = require('./migrate');
 const uia = require('./uia');
 const { createHistory } = require('./history');
 
@@ -644,6 +645,10 @@ function start() {
   app.on('child-process-gone', (_ev, details) => logLine(`child gone: ${details.type} ${details.reason}`));
   if (process.platform === 'darwin') app.dock?.hide();
   app.setAppUserModelId(APP_ID);
+  if (!testDataDir) {
+    const moved = copyOldData({ from: path.join(app.getPath('appData'), 'Grab'), to: app.getPath('userData'), log: logLine });
+    if (moved) app.setLoginItemSettings({ openAtLogin: false, name: 'grab' });
+  }
   config = settings.loadConfig(configPath(), logLine);
   history = createHistory({ dataDir: app.getPath('userData'), makeThumb, onProblem: logLine });
   applyLoginItem();
