@@ -6,11 +6,11 @@ const path = require('path');
 const fs = require('fs');
 const Anthropic = require('@anthropic-ai/sdk');
 const { findClaude, ClaudeCodeSession, openLogin, authStatus } = require('./claude-code');
+const settings = require('./config');
 const uia = require('./uia');
-const history = require('./history');
+const { createHistory } = require('./history');
 
 const MODELS = { fast: 'claude-haiku-5-5', smart: 'claude-sonnet-5-5' };
-const DEFAULT_SHORTCUT = 'Control+Q';
 const SYSTEM_PROMPT = [
   'You are Grab, a desktop assistant. The user circled a region of their screen; the image is that region.',
   'Answer the question about it directly and briefly. Lead with the answer, then the minimum explanation needed.',
@@ -41,6 +41,7 @@ const nativeGlass = process.platform === 'darwin';
 const panelColor = () => (nativeTheme.shouldUseDarkColors ? '#1a1726' : '#f6f4ff');
 
 let config = {};
+let history = null;
 let tray = null;
 const overlays = new Map();
 const answers = new Map();
@@ -54,14 +55,8 @@ const elementCache = new Map();
 
 // ---------- config ----------
 
-function loadConfig() {
-  try { config = JSON.parse(fs.readFileSync(configPath(), 'utf8')); } catch { config = {}; }
-  config = { shortcut: DEFAULT_SHORTCUT, model: 'fast', openAtLogin: true, opacity: 1, backend: 'claude', history: true, objects: true, ...config };
-}
-
 function saveConfig() {
-  fs.mkdirSync(path.dirname(configPath()), { recursive: true });
-  fs.writeFileSync(configPath(), JSON.stringify(config, null, 2));
+  try { settings.saveConfig(configPath(), config); } catch (err) { logLine(`settings could not be saved: ${err.message}`); }
 }
 
 function getApiKey() {
@@ -84,6 +79,14 @@ function applyLoginItem() {
   const opts = { openAtLogin: !!config.openAtLogin };
   if (!app.isPackaged) Object.assign(opts, { path: process.execPath, args: [path.resolve(__dirname, '..')] });
   app.setLoginItemSettings(opts);
+}
+
+function makeThumb(dataUrl) {
+  const img = nativeImage.createFromDataURL(dataUrl);
+  const { width, height } = img.getSize();
+  const k = Math.min(1, 320 / Math.max(width, height));
+  const small = img.resize({ width: Math.max(1, Math.round(width * k)), height: Math.max(1, Math.round(height * k)), quality: 'good' });
+  return { thumb: `data:image/jpeg;base64,${small.toJPEG(82).toString('base64')}`, width, height };
 }
 
 // ---------- tray & shortcut ----------
@@ -126,7 +129,7 @@ function updateTray() {
     { type: 'separator' },
     { label: 'Launch at login', type: 'checkbox', checked: !!config.openAtLogin, click: (i) => { config.openAtLogin = i.checked; saveConfig(); applyLoginItem(); } },
     { type: 'separator' },
-    { label: 'Quit grab', click: () => app.exit(0) },
+    { label: 'Quit grab', click: () => app.quit() },
   ]));
 }
 
@@ -586,7 +589,7 @@ function registerIpc() {
     fade(A, config.opacity);
   });
   ipcMain.on('answer:opacity', (e, v) => {
-    config.opacity = Math.min(1, Math.max(0.4, Number(v) || 1));
+    config.opacity = settings.clampOpacity(v);
     saveConfig();
     const A = answerOf(e.sender);
     if (A && !A.win.isDestroyed()) { clearInterval(A.fadeTimer); A.win.setOpacity(config.opacity); }
@@ -629,7 +632,7 @@ function registerIpc() {
       if (s.model && MODELS[s.model]) config.model = s.model;
       if (s.backend === 'api' || s.backend === 'claude') config.backend = s.backend;
       for (const k of ['openAtLogin', 'history', 'objects']) if (typeof s[k] === 'boolean') config[k] = s[k];
-      if (typeof s.opacity === 'number') config.opacity = Math.min(1, Math.max(0.4, s.opacity));
+      if (typeof s.opacity === 'number') config.opacity = settings.clampOpacity(s.opacity);
       const prev = config.shortcut;
       if (s.shortcut) config.shortcut = s.shortcut;
       const ok = registerShortcut();
@@ -684,7 +687,8 @@ app.whenReady().then(() => {
   app.on('child-process-gone', (_ev, details) => logLine(`child gone: ${details.type} ${details.reason}`));
   if (process.platform === 'darwin') app.dock?.hide();
   app.setAppUserModelId('grab');
-  loadConfig();
+  config = settings.loadConfig(configPath(), logLine);
+  history = createHistory({ dataDir: app.getPath('userData'), makeThumb, onProblem: logLine });
   applyLoginItem();
   registerIpc();
   syncOverlays();
@@ -707,5 +711,5 @@ app.whenReady().then(() => {
 });
 
 app.on('window-all-closed', (e) => e.preventDefault());
-app.on('before-quit', () => { app.isQuitting = true; dropWarm(); uia.stop(); });
+app.on('before-quit', () => { app.isQuitting = true; for (const A of answers.values()) endSession(A); dropWarm(); uia.stop(); });
 app.on('will-quit', () => { logLine('quitting'); globalShortcut.unregisterAll(); });

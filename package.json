@@ -6,6 +6,7 @@
   "main": "src/main.js",
   "scripts": {
     "build": "node scripts/build.js",
+    "test": "node --test --test-timeout=20000 \"test/*.test.js\"",
     "start": "node scripts/build.js && electron .",
     "dist": "node scripts/build.js && electron-builder --win nsis"
   },
