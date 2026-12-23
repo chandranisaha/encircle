@@ -41,9 +41,9 @@ function show(next) {
 }
 $('nav').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) show(b.dataset.tab); });
 document.addEventListener('click', (e) => { const g = e.target.closest('[data-goto]'); if (g) show(g.dataset.goto); });
-$('minBtn').addEventListener('click', () => window.grab.send('dash:minimize'));
-$('closeBtn').addEventListener('click', () => window.grab.send('dash:close'));
-$('grabNow').addEventListener('click', () => window.grab.send('dash:grab'));
+$('minBtn').addEventListener('click', () => window.encircle.send('dash:minimize'));
+$('closeBtn').addEventListener('click', () => window.encircle.send('dash:close'));
+$('captureNow').addEventListener('click', () => window.encircle.send('dash:capture'));
 
 // ---------- connection ----------
 
@@ -76,7 +76,7 @@ function renderHome() {
       <div class="img" style="background-image:url('${e.thumb}')"></div>
       <div class="body"><div class="qq">${esc(e.question)}</div><div class="aa">${esc(snippet(e.answer)) || '<span class="muted">No answer saved</span>'}</div><div class="when">${ago(e.ts)}, ${e.model === 'smart' ? 'Smart' : 'Fast'}</div></div>
     </button>`).join('')
-    : `<div class="empty">No grabs yet. Press <kbd>${pretty(data.settings.shortcut).join('</kbd> + <kbd>')}</kbd> anywhere, then click, circle or drag over something.</div>`;
+    : `<div class="empty">No captures yet. Press <kbd>${pretty(data.settings.shortcut).join('</kbd> + <kbd>')}</kbd> anywhere, then click, circle or drag over something.</div>`;
 }
 
 function renderChart(days) {
@@ -89,7 +89,7 @@ function renderChart(days) {
   const slot = W / days.length;
   const bw = Math.min(34, slot * 0.46);
   const names = days.map((d) => new Date(d.day).toLocaleDateString(undefined, { weekday: 'short' }));
-  let svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Grabs per day for the last 7 days">`;
+  let svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Captures per day for the last 7 days">`;
   svg += `<line class="base" x1="0" x2="${W}" y1="${H - padB}" y2="${H - padB}"/>`;
   days.forEach((d, i) => {
     const h = d.count ? Math.max(4, ((H - padB - padT) * d.count) / max) : 0;
@@ -109,7 +109,7 @@ function renderChart(days) {
       const i = Number(hit.dataset.i);
       const d = days[i];
       el.querySelectorAll('.bar').forEach((b) => b.classList.toggle('on', b.dataset.i === String(i)));
-      tip.innerHTML = `${new Date(d.day).toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' })}<br><b>${d.count}</b> grab${d.count === 1 ? '' : 's'}`;
+      tip.innerHTML = `${new Date(d.day).toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' })}<br><b>${d.count}</b> capture${d.count === 1 ? '' : 's'}`;
       tip.hidden = false;
       const card = el.getBoundingClientRect();
       const parent = el.parentElement.getBoundingClientRect();
@@ -142,20 +142,20 @@ function renderList() {
       <div class="tx"><div class="qq">${esc(e.question)}</div><div class="aa">${esc(snippet(e.answer))}</div></div>
       <div class="side-info">${e.favorite ? STAR : ''}<span>${ago(e.ts)}</span></div>
     </button>`).join('')
-    : `<div class="empty">${data.list.length ? 'Nothing matches.' : 'Your grabs will show up here.'}</div>`;
+    : `<div class="empty">${data.list.length ? 'Nothing matches.' : 'Your captures will show up here.'}</div>`;
   $('navCount').textContent = data.list.length || '';
 }
 
 async function openEntry(id) {
   selected = id;
   renderList();
-  const e = await window.grab.invoke('dash:entry', id);
-  if (!e) { $('histDetail').innerHTML = '<div class="empty-detail">This grab was deleted.</div>'; return; }
+  const e = await window.encircle.invoke('dash:entry', id);
+  if (!e) { $('histDetail').innerHTML = '<div class="empty-detail">This capture was deleted.</div>'; return; }
   const turns = e.turns.length ? e.turns : [{ q: e.question, a: '' }];
   $('histDetail').innerHTML = `
     ${e.image ? `<img class="d-img" src="${e.image}" alt="">` : ''}
     <div class="d-actions">
-      <button class="btn btn-accent" data-act="reopen" ${e.image ? '' : 'disabled title="The picture of this grab is missing"'}><svg viewBox="0 0 24 24"><path d="M4 12h12M12 6l6 6-6 6"/></svg>Continue</button>
+      <button class="btn btn-accent" data-act="reopen" ${e.image ? '' : 'disabled title="The picture of this capture is missing"'}><svg viewBox="0 0 24 24"><path d="M4 12h12M12 6l6 6-6 6"/></svg>Continue</button>
       <button class="btn" data-act="copy"><svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>Copy answer</button>
       <button class="btn ${e.favorite ? 'on' : ''}" data-act="fav"><svg viewBox="0 0 24 24"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg>${e.favorite ? 'Starred' : 'Star'}</button>
       <button class="btn ghost danger" data-act="del"><svg viewBox="0 0 24 24"><path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12"/></svg>Delete</button>
@@ -181,23 +181,23 @@ $('histDetail').addEventListener('click', async (e) => {
   if (!b) return;
   const id = $('histDetail').dataset.id;
   const act = b.dataset.act;
-  if (act === 'reopen') toast(await window.grab.invoke('dash:reopen', id) ? 'Opened in an answer window' : 'The picture of this grab is missing');
-  if (act === 'copy') { window.grab.send('clipboard:write', $('histDetail').dataset.answer); toast('Answer copied'); }
-  if (act === 'fav') { await window.grab.invoke('dash:favorite', id); await refresh(); openEntry(id); }
+  if (act === 'reopen') toast(await window.encircle.invoke('dash:reopen', id) ? 'Opened in an answer window' : 'The picture of this capture is missing');
+  if (act === 'copy') { window.encircle.send('clipboard:write', $('histDetail').dataset.answer); toast('Answer copied'); }
+  if (act === 'fav') { await window.encircle.invoke('dash:favorite', id); await refresh(); openEntry(id); }
   if (act === 'del') {
     if (b.dataset.armed !== '1') { b.dataset.armed = '1'; b.lastChild.textContent = 'Click again to delete'; return; }
-    await window.grab.invoke('dash:delete', id);
+    await window.encircle.invoke('dash:delete', id);
     selected = null;
     $('histDetail').innerHTML = '<div class="empty-detail">Deleted.</div>';
     await refresh();
   }
 });
-wire($('histDetail'), (code) => { window.grab.send('clipboard:write', code); toast('Code copied'); });
+wire($('histDetail'), (code) => { window.encircle.send('clipboard:write', code); toast('Code copied'); });
 $('clearAll').addEventListener('click', async () => {
   const b = $('clearAll');
   if (!data.list.length) return;
   if (b.dataset.armed !== '1') { b.dataset.armed = '1'; b.textContent = `Delete all ${data.list.length}?`; setTimeout(() => { b.dataset.armed = ''; b.textContent = 'Clear all'; }, 4000); return; }
-  await window.grab.invoke('dash:clear');
+  await window.encircle.invoke('dash:clear');
   b.dataset.armed = ''; b.textContent = 'Clear all';
   selected = null;
   $('histDetail').innerHTML = '<div class="empty-detail">History cleared.</div>';
@@ -247,9 +247,9 @@ function isDirty() {
   return !!data.settings && Object.entries(savedForm(data.settings)).some(([k, v]) => form[k] !== v);
 }
 
-// While a new shortcut is being recorded the current one is switched off, so pressing it cannot start a grab.
+// While a new shortcut is being recorded the current one is switched off, so pressing it cannot start a capture.
 function setRecording(on) {
-  if (recording !== on) window.grab.send('settings:recording', on);
+  if (recording !== on) window.encircle.send('settings:recording', on);
   recording = on;
   renderSettings();
 }
@@ -277,31 +277,31 @@ for (const [id, k] of [['objects', 'objects'], ['history', 'history'], ['login',
 $('opacity').addEventListener('input', () => { form.opacity = Number($('opacity').value) / 100; renderSettings(); });
 $('key').addEventListener('input', renderSettings);
 $('clearkey').addEventListener('click', async () => {
-  const res = await window.grab.invoke('settings:save', { clearKey: true });
+  const res = await window.encircle.invoke('settings:save', { clearKey: true });
   toast(res.ok ? 'API key removed' : res.error);
   await refresh();
 });
 $('shortcut').addEventListener('click', () => setRecording(true));
 $('shortcut').addEventListener('blur', () => setRecording(false));
 $('resetkey').addEventListener('click', () => { form.shortcut = DEFAULT_SHORTCUT; renderSettings(); });
-$('getkey').addEventListener('click', () => window.grab.send('open:console'));
+$('getkey').addEventListener('click', () => window.encircle.send('open:console'));
 $('signin').addEventListener('click', () => {
-  window.grab.send('claude:login');
+  window.encircle.send('claude:login');
   $('setConn').querySelector('.txt').textContent = 'Finish signing in in the window that opened...';
   let tries = 0;
   const poll = setInterval(async () => {
-    const s = await window.grab.invoke('settings:get');
+    const s = await window.encircle.invoke('settings:get');
     if (s.claudeLoggedIn || ++tries > 60) { clearInterval(poll); data.settings = s; renderSettings(); paintConn($('sideConn'), s); paintConn($('homeConn'), s); }
   }, 3000);
 });
 $('test').addEventListener('click', async () => {
   $('connNote').textContent = 'Testing...';
-  const res = await window.grab.invoke('settings:test-key', $('key').value.trim());
+  const res = await window.encircle.invoke('settings:test-key', $('key').value.trim());
   $('connNote').textContent = res.ok ? 'Key works.' : res.error;
   $('connNote').className = `note ${res.ok ? 'ok' : 'bad'}`;
 });
 $('saveBtn').addEventListener('click', async () => {
-  const res = await window.grab.invoke('settings:save', { ...form, apiKey: $('key').value.trim() });
+  const res = await window.encircle.invoke('settings:save', { ...form, apiKey: $('key').value.trim() });
   const st = $('status');
   if (res.ok) {
     $('key').value = '';
@@ -325,7 +325,7 @@ window.addEventListener('keydown', (e) => {
 // ---------- data ----------
 
 async function refresh({ keepForm = isDirty() } = {}) {
-  data = await window.grab.invoke('dash:data');
+  data = await window.encircle.invoke('dash:data');
   const s = data.settings;
   if (!keepForm) form = savedForm(s);
   const keys = pretty(s.shortcut);
@@ -339,8 +339,8 @@ async function refresh({ keepForm = isDirty() } = {}) {
   renderSettings();
 }
 
-window.grab.on('dash:tab', show);
-window.grab.on('dash:changed', async (id) => {
+window.encircle.on('dash:tab', show);
+window.encircle.on('dash:changed', async (id) => {
   await refresh();
   if (!selected || id !== selected) return;
   const top = $('histDetail').scrollTop;

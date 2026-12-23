@@ -7,7 +7,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Windows.Automation;
 
-public static class GrabUia {
+public static class ElementFinder {
   delegate bool EnumProc(IntPtr h, IntPtr l);
   [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc f, IntPtr l);
   [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
@@ -85,7 +85,7 @@ public static class GrabUia {
   }
 }
 '@
-[GrabUia]::Init()
+[ElementFinder]::Init()
 [Console]::Out.WriteLine('{"ready":true}')
 [Console]::Out.Flush()
 while ($true) {
@@ -93,8 +93,8 @@ while ($true) {
   if ($null -eq $line) { break }
   try {
     $req = $line | ConvertFrom-Json
-    if ($req.op -eq 'windows') { $out = [GrabUia]::Windows([int]$req.pid) }
-    elseif ($req.op -eq 'elements') { $out = [GrabUia]::Elements([long]$req.hwnd, 6000) }
+    if ($req.op -eq 'windows') { $out = [ElementFinder]::Windows([int]$req.pid) }
+    elseif ($req.op -eq 'elements') { $out = [ElementFinder]::Elements([long]$req.hwnd, 6000) }
     else { $out = 'null' }
     [Console]::Out.WriteLine('{"id":' + $req.id + ',"data":' + $out + '}')
   } catch {

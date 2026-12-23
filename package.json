@@ -1,6 +1,6 @@
 {
-  "name": "grab",
-  "productName": "Grab",
+  "name": "encircle",
+  "productName": "Encircle",
   "version": "1.0.0",
   "description": "Circle anything on screen and ask Claude about it.",
   "main": "src/main.js",
@@ -26,8 +26,8 @@
     "playwright-core": "^1.66.1"
   },
   "build": {
-    "appId": "app.grab.desktop",
-    "productName": "Grab",
+    "appId": "io.github.chandranisaha.encircle",
+    "productName": "Encircle",
     "files": [
       "src/**/*",
       "!src/vendor-entry.js",

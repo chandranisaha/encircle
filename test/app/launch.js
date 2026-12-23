@@ -19,7 +19,7 @@ async function launch(t, { config = {}, env = {}, dataDir } = {}) {
       shortcut: 'Control+Alt+Shift+F9', objects: false, claudePath: process.execPath, claudeArgs: [path.join(root, 'test', 'fake-claude.js')], ...config,
     }));
   }
-  const fullEnv = { ...process.env, GRAB_DATA_DIR: dir, GRAB_FAKE_SCREEN: fakeScreen, ...env };
+  const fullEnv = { ...process.env, ENCIRCLE_DATA_DIR: dir, ENCIRCLE_FAKE_SCREEN: fakeScreen, ...env };
   delete fullEnv.ELECTRON_RUN_AS_NODE;
   app = await _electron.launch({ executablePath: electronPath, args: [root, '--background'], env: fullEnv, timeout: 30000 });
 
@@ -29,7 +29,7 @@ async function launch(t, { config = {}, env = {}, dataDir } = {}) {
   };
   const visible = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().filter((w) => w.isVisible())
     .map((w) => w.webContents.getURL().split('/').pop().replace(/\.html.*/, '')).sort());
-  const log = () => fs.readFileSync(path.join(dir, 'grab.log'), 'utf8');
+  const log = () => fs.readFileSync(path.join(dir, 'encircle.log'), 'utf8');
   const secondCopy = (...args) => new Promise((resolve) => {
     const p = spawn(electronPath, [root, ...args], { env: fullEnv, stdio: 'ignore' });
     p.on('exit', resolve);
@@ -50,7 +50,7 @@ async function until(check, what, ms = 8000) {
 
 // Selects a box on the frozen screen and asks a question. Returns the answer window.
 async function capture({ page, visible, restoreDashboard }, question) {
-  await (await page('dashboard')).evaluate(() => window.grab.send('dash:grab'));
+  await (await page('dashboard')).evaluate(() => window.encircle.send('dash:capture'));
   await until(async () => (await visible()).includes('overlay'), 'the capture screen');
   const overlay = await page('overlay');
   await overlay.mouse.move(200, 200);

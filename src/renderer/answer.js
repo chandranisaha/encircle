@@ -55,8 +55,8 @@ function paint(turn, { cursor = false } = {}) {
     const btn = document.createElement('button');
     btn.textContent = turn.error.needsKey ? 'Open settings' : turn.error.needsLogin ? 'Sign in' : 'Retry';
     btn.addEventListener('click', () => {
-      if (turn.error.needsKey) window.grab.send('settings:open');
-      else if (turn.error.needsLogin) { window.grab.send('claude:login'); btn.textContent = 'Retry'; turn.error.needsLogin = false; }
+      if (turn.error.needsKey) window.encircle.send('settings:open');
+      else if (turn.error.needsLogin) { window.encircle.send('claude:login'); btn.textContent = 'Retry'; turn.error.needsLogin = false; }
       else retry(turn);
     });
     box.appendChild(btn);
@@ -138,7 +138,7 @@ function retry(turn) {
   turn.error = null;
   turn.text = '';
   paint(turn);
-  window.grab.send('answer:retry');
+  window.encircle.send('answer:retry');
 }
 
 function sendFollowUp() {
@@ -150,13 +150,13 @@ function sendFollowUp() {
   attachments = [];
   renderAttachments();
   addTurn(q, { images });
-  window.grab.send('answer:followup', { text: q, images });
+  window.encircle.send('answer:followup', { text: q, images });
 }
 
 function shorten() {
   if (busy || !lastAnswer()) return;
   addTurn(BRIEF_LABEL, { brief: true });
-  window.grab.send('answer:brief');
+  window.encircle.send('answer:brief');
 }
 
 // ---------- pasted and dropped screenshots ----------
@@ -228,7 +228,7 @@ function toast(msg) {
   toastTimer = setTimeout(() => toastEl.classList.remove('show'), 1400);
 }
 
-function copyText(text, msg = 'Copied') { window.grab.send('clipboard:write', text); toast(msg); }
+function copyText(text, msg = 'Copied') { window.encircle.send('clipboard:write', text); toast(msg); }
 
 function lastAnswer() {
   for (let i = turns.length - 1; i >= 0; i--) if (turns[i].text && !turns[i].error) return turns[i].text;
@@ -243,8 +243,8 @@ function setPinned(v) {
   document.body.classList.toggle('pinned', v);
   pinBtn.setAttribute('aria-pressed', v);
   pinBtn.title = v ? 'Unpin (Ctrl+P)' : 'Pin (Ctrl+P)';
-  window.grab.send('answer:pin', v);
-  toast(v ? 'Pinned: stays on top, never fades, new grabs open beside it' : 'Unpinned');
+  window.encircle.send('answer:pin', v);
+  toast(v ? 'Pinned: stays on top, never fades, new captures open beside it' : 'Unpinned');
   if (v) wake(); else armIdle();
 }
 
@@ -253,7 +253,7 @@ function setModel(m, notify) {
   modelEl.textContent = model === 'smart' ? 'Smart' : 'Fast';
   modelEl.classList.toggle('smart', model === 'smart');
   modelEl.title = `${model === 'smart' ? 'Smart (Sonnet)' : 'Fast (Haiku)'} for the next reply. Click to switch.`;
-  if (notify) { window.grab.send('answer:model', model); toast(model === 'smart' ? 'Next reply uses Smart (Sonnet)' : 'Next reply uses Fast (Haiku)'); }
+  if (notify) { window.encircle.send('answer:model', model); toast(model === 'smart' ? 'Next reply uses Smart (Sonnet)' : 'Next reply uses Fast (Haiku)'); }
 }
 
 function setSlider(v) {
@@ -269,19 +269,19 @@ function armIdle() {
   idleTimer = setTimeout(() => {
     if (pinned || busy || !menu.hidden || (document.activeElement === follow && follow.value)) return;
     faded = true;
-    window.grab.send('answer:idle');
+    window.encircle.send('answer:idle');
   }, 10000);
 }
 
 function wake() {
-  if (faded) { faded = false; window.grab.send('answer:active'); }
+  if (faded) { faded = false; window.encircle.send('answer:active'); }
   armIdle();
 }
 
 const toggleMenu = (show = menu.hidden) => { menu.hidden = !show; $('more').setAttribute('aria-expanded', show); $('more').classList.toggle('on', show); };
 
-$('brand').addEventListener('click', () => window.grab.send('dashboard:open', 'home'));
-$('close').addEventListener('click', () => window.grab.send('answer:close'));
+$('brand').addEventListener('click', () => window.encircle.send('dashboard:open', 'home'));
+$('close').addEventListener('click', () => window.encircle.send('answer:close'));
 pinBtn.addEventListener('click', () => setPinned(!pinned));
 $('more').addEventListener('click', (e) => { e.stopPropagation(); toggleMenu(); });
 modelEl.addEventListener('click', () => setModel(model === 'smart' ? 'fast' : 'smart', true));
@@ -292,13 +292,13 @@ menu.addEventListener('click', async (e) => {
   if (!b) return;
   toggleMenu(false);
   const act = b.dataset.act;
-  if (act === 'grab') window.grab.send('answer:grab');
-  if (act === 'dashboard') window.grab.send('dashboard:open', 'home');
+  if (act === 'capture') window.encircle.send('answer:capture');
+  if (act === 'dashboard') window.encircle.send('dashboard:open', 'home');
   if (act === 'copyall') { const md = transcript(); if (md) copyText(md, 'Conversation copied'); }
   if (act === 'save') {
     const md = transcript();
     if (!md) return;
-    const res = await window.grab.invoke('answer:save', md);
+    const res = await window.encircle.invoke('answer:save', md);
     if (res?.ok) toast('Saved note');
     else if (res?.error) toast(res.error);
   }
@@ -307,16 +307,16 @@ menu.addEventListener('click', async (e) => {
 opacity.addEventListener('input', () => {
   const v = Number(opacity.value) / 100;
   setSlider(v);
-  window.grab.send('answer:opacity', v);
+  window.encircle.send('answer:opacity', v);
 });
-go.addEventListener('click', () => (busy ? window.grab.send('answer:stop') : sendFollowUp()));
+go.addEventListener('click', () => (busy ? window.encircle.send('answer:stop') : sendFollowUp()));
 follow.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); sendFollowUp(); } });
 
 wire(log, (code) => copyText(code, 'Code copied'));
 
 window.addEventListener('keydown', (e) => {
   const mod = e.ctrlKey || e.metaKey;
-  if (e.key === 'Escape') { e.preventDefault(); if (!menu.hidden) toggleMenu(false); else window.grab.send('answer:close'); return; }
+  if (e.key === 'Escape') { e.preventDefault(); if (!menu.hidden) toggleMenu(false); else window.encircle.send('answer:close'); return; }
   if (mod && e.key.toLowerCase() === 'p') { e.preventDefault(); setPinned(!pinned); return; }
   if (mod && e.key.toLowerCase() === 'b') { e.preventDefault(); shorten(); return; }
   if (mod && e.key.toLowerCase() === 'c') {
@@ -335,7 +335,7 @@ window.addEventListener('mousemove', () => { inside = true; }, { passive: true }
 const fmtMs = (ms) => (ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(1)} s`);
 const metaText = (m, firstMs) => `${m === 'smart' ? 'Sonnet' : 'Haiku'}, first words in ${fmtMs(firstMs)}`;
 
-window.grab.on('answer:open', (data) => {
+window.encircle.on('answer:open', (data) => {
   log.innerHTML = '';
   turns = [];
   current = null;
@@ -365,7 +365,7 @@ window.grab.on('answer:open', (data) => {
   }
 });
 
-window.grab.on('answer:start', () => {
+window.encircle.on('answer:start', () => {
   if (!current) return;
   current.text = '';
   current.error = null;
@@ -374,13 +374,13 @@ window.grab.on('answer:start', () => {
   paint(current);
 });
 
-window.grab.on('answer:delta', ({ delta }) => {
+window.encircle.on('answer:delta', ({ delta }) => {
   if (!current) return;
   current.text += delta;
   queuePaint();
 });
 
-window.grab.on('answer:done', ({ firstMs, ms, model: used, truncated }) => {
+window.encircle.on('answer:done', ({ firstMs, ms, model: used, truncated }) => {
   if (current) {
     current.meta = metaText(used, firstMs ?? ms) + (truncated ? '. Cut off at the length limit; ask it to continue' : '');
     paint(current);
@@ -388,7 +388,7 @@ window.grab.on('answer:done', ({ firstMs, ms, model: used, truncated }) => {
   setBusy(false);
 });
 
-window.grab.on('answer:error', (err) => {
+window.encircle.on('answer:error', (err) => {
   if (current) {
     current.error = err;
     paint(current);
@@ -396,9 +396,9 @@ window.grab.on('answer:error', (err) => {
   setBusy(false);
 });
 
-window.grab.on('answer:bounds', placeBackdrop);
+window.encircle.on('answer:bounds', placeBackdrop);
 
-window.grab.on('answer:reset', () => {
+window.encircle.on('answer:reset', () => {
   setBusy(false);
   clearTimeout(idleTimer);
   backdrop = null;

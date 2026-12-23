@@ -11,23 +11,24 @@ const { Conversation } = require('./conversation');
 const uia = require('./uia');
 const { createHistory } = require('./history');
 
+const APP_ID = 'io.github.chandranisaha.encircle';
 const MAX_TOKENS = 8192;
 const ANSWER_SIZE = { width: 460, height: 360 };
 const MODELS = { fast: 'claude-haiku-5-5', smart: 'claude-sonnet-5-5' };
 const SYSTEM_PROMPT = [
-  'You are Grab, a desktop assistant. The user circled a region of their screen; the image is that region.',
+  'You are Encircle, a desktop assistant. The user circled a region of their screen; the image is that region.',
   'Answer the question about it directly and briefly. Lead with the answer, then the minimum explanation needed.',
   'Use Markdown. Put code in fenced blocks with a language tag. Write math in LaTeX with $...$ or $$...$$.',
   'If asked to copy or transcribe text, return only the exact text, preserving line breaks, in a fenced block when it is code.',
 ].join(' ');
 // Tests and screenshots run against a throwaway folder, and must not touch the login item.
-const testDataDir = process.env.GRAB_DATA_DIR;
+const testDataDir = process.env.ENCIRCLE_DATA_DIR;
 if (testDataDir) app.setPath('userData', path.resolve(testDataDir));
-const testScreen = testDataDir && process.env.GRAB_FAKE_SCREEN;
+const testScreen = testDataDir && process.env.ENCIRCLE_FAKE_SCREEN;
 
 function logLine(msg) {
   try {
-    const file = path.join(app.getPath('userData'), 'grab.log');
+    const file = path.join(app.getPath('userData'), 'encircle.log');
     fs.mkdirSync(path.dirname(file), { recursive: true });
     try { if (fs.statSync(file).size > 512 * 1024) fs.renameSync(file, `${file}.old`); } catch { /* new file */ }
     fs.appendFileSync(file, `${new Date().toISOString()} ${msg}\n`);
@@ -114,23 +115,23 @@ function prettyShortcut(s) { return s.replace('CommandOrControl', 'Ctrl').replac
 function registerShortcut({ quiet = false } = {}) {
   globalShortcut.unregisterAll();
   let ok = false;
-  try { ok = globalShortcut.register(config.shortcut, startGrab); } catch { ok = false; }
+  try { ok = globalShortcut.register(config.shortcut, startCapture); } catch { ok = false; }
   logLine(`shortcut ${config.shortcut} ${ok ? 'registered' : 'FAILED (taken by another app)'}`);
-  if (!ok && !quiet) new Notification({ title: 'grab', body: `${prettyShortcut(config.shortcut)} is taken by another app. Pick another shortcut in the dashboard.` }).show();
+  if (!ok && !quiet) new Notification({ title: 'Encircle', body: `${prettyShortcut(config.shortcut)} is taken by another app. Pick another shortcut in the dashboard.` }).show();
   updateTray();
   return ok;
 }
 
 function updateTray() {
   if (!tray) return;
-  tray.setToolTip(`grab: press ${prettyShortcut(config.shortcut)} to select and ask`);
+  tray.setToolTip(`Encircle: press ${prettyShortcut(config.shortcut)} to select and ask`);
   tray.setContextMenu(Menu.buildFromTemplate([
-    { label: `Grab now (${prettyShortcut(config.shortcut)})`, click: startGrab },
+    { label: `Capture now (${prettyShortcut(config.shortcut)})`, click: startCapture },
     { label: 'Open dashboard', click: () => openDashboard('home') },
     { type: 'separator' },
     { label: 'Launch at login', type: 'checkbox', checked: !!config.openAtLogin, click: (i) => { config.openAtLogin = i.checked; saveConfig(); applyLoginItem(); dashboardChanged(); } },
     { type: 'separator' },
-    { label: 'Quit grab', click: () => app.quit() },
+    { label: 'Quit Encircle', click: () => app.quit() },
   ]));
 }
 
@@ -206,7 +207,7 @@ function localRect(r, d) {
   return { x: r.x - d.bounds.x, y: r.y - d.bounds.y, width: r.width, height: r.height };
 }
 
-async function startGrab() {
+async function startCapture() {
   if (overlayOpen) return;
   overlayOpen = true;
   warmUp();
@@ -246,7 +247,7 @@ async function startGrab() {
     sendObjects(displays);
   } catch (err) {
     hideOverlays();
-    new Notification({ title: 'grab', body: `Could not capture the screen: ${err.message}` }).show();
+    new Notification({ title: 'Encircle', body: `Could not capture the screen: ${err.message}` }).show();
   }
 }
 
@@ -461,7 +462,7 @@ function openDashboard(tab = 'home') {
   }
   const opts = {
     width: 1040, height: 700, minWidth: 820, minHeight: 560, frame: false, show: false,
-    title: 'grab', webPreferences: { preload },
+    title: 'Encircle', webPreferences: { preload },
   };
   if (nativeGlass) Object.assign(opts, { vibrancy: 'under-window', transparent: true });
   else Object.assign(opts, { backgroundColor: panelColor() });
@@ -540,7 +541,7 @@ function registerIpc() {
   });
   ipcMain.on('answer:idle', (e) => { const A = answerOf(e.sender); if (A?.session && !A.pinned) fade(A, 0.12); });
   ipcMain.on('answer:active', (e) => { const A = answerOf(e.sender); if (A) fade(A, config.opacity); });
-  ipcMain.on('answer:grab', () => startGrab());
+  ipcMain.on('answer:capture', () => startCapture());
   ipcMain.on('clipboard:write', (_e, text) => clipboard.writeText(String(text)));
   ipcMain.on('dashboard:open', (_e, tab) => openDashboard(tab || 'home'));
   ipcMain.on('settings:open', () => openDashboard('settings'));
@@ -555,7 +556,7 @@ function registerIpc() {
     const stamp = new Date(now - now.getTimezoneOffset() * 60000).toISOString().replace(/[:T]/g, '-').slice(0, 19);
     try {
       const res = await dialog.showSaveDialog(A.win, {
-        title: 'Save answer as note', defaultPath: path.join(config.notesDir || app.getPath('documents'), `grab-${stamp}.md`),
+        title: 'Save answer as note', defaultPath: path.join(config.notesDir || app.getPath('documents'), `encircle-${stamp}.md`),
         filters: [{ name: 'Markdown', extensions: ['md'] }],
       });
       if (res.canceled || !res.filePath) return { ok: false };
@@ -621,9 +622,9 @@ function registerIpc() {
     if (!e?.image) return false;
     return !!await openAnswer({ image: e.image, question: e.question, model: e.model, turns: e.turns, historyId: e.id });
   });
-  ipcMain.on('dash:grab', () => {
+  ipcMain.on('dash:capture', () => {
     if (dashWin && !dashWin.isDestroyed()) dashWin.minimize();
-    setTimeout(startGrab, 250);
+    setTimeout(startCapture, 250);
   });
   ipcMain.on('dash:close', () => dashWin?.close());
   ipcMain.on('dash:minimize', () => dashWin?.minimize());
@@ -642,7 +643,7 @@ function start() {
   app.on('render-process-gone', (_ev, wc, details) => logLine(`renderer gone: ${details.reason} ${wc.getURL().split('/').pop()}`));
   app.on('child-process-gone', (_ev, details) => logLine(`child gone: ${details.type} ${details.reason}`));
   if (process.platform === 'darwin') app.dock?.hide();
-  app.setAppUserModelId('grab');
+  app.setAppUserModelId(APP_ID);
   config = settings.loadConfig(configPath(), logLine);
   history = createHistory({ dataDir: app.getPath('userData'), makeThumb, onProblem: logLine });
   applyLoginItem();

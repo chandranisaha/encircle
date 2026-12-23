@@ -96,7 +96,7 @@ function windowAt(x, y) {
 function loadElements(w) {
   if (!w || elements.has(w.hwnd)) return;
   elements.set(w.hwnd, null);
-  window.grab.invoke('overlay:elements', w.hwnd).then((list) => {
+  window.encircle.invoke('overlay:elements', w.hwnd).then((list) => {
     elements.set(w.hwnd, Array.isArray(list) ? list : []);
     if (pointer && !drawing) updateHover(pointer.x, pointer.y);
   }).catch(() => elements.set(w.hwnd, []));
@@ -425,7 +425,7 @@ function finishSelection(r, path) {
 }
 
 function selectWholeScreen() {
-  window.grab.send('overlay:selecting');
+  window.encircle.send('overlay:selecting');
   fadeHint();
   finishSelection({ x: 0, y: 0, width: window.innerWidth, height: window.innerHeight }, null);
 }
@@ -438,7 +438,7 @@ function submit() {
   const chip = activeChip >= 0 ? CHIPS[activeChip].prompt : '';
   const question = chip && typed ? `${chip}\n\n${typed}` : (typed || chip || 'Explain this.');
   const b = info.bounds;
-  window.grab.send('overlay:submit', {
+  window.encircle.send('overlay:submit', {
     image: cropToDataUrl(sel),
     question,
     model,
@@ -458,7 +458,7 @@ function reset() {
   render();
 }
 
-function cancel() { window.grab.send('overlay:cancel'); }
+function cancel() { window.encircle.send('overlay:cancel'); }
 
 stage.addEventListener('mousedown', (e) => {
   if (e.button === 2) return cancel();
@@ -480,7 +480,7 @@ window.addEventListener('mousemove', (e) => {
   if (pathLength(points) > 6 && (sel || hover)) {
     hideAsk();
     sel = null; loop = null; hover = null;
-    window.grab.send('overlay:selecting');
+    window.encircle.send('overlay:selecting');
   }
   render();
 });
@@ -489,7 +489,7 @@ window.addEventListener('mouseup', (e) => {
   if (!drawing || e.button !== 0) return;
   drawing = false;
   const len = pathLength(points);
-  window.grab.send('overlay:selecting');
+  window.encircle.send('overlay:selecting');
   if (len < 6) {
     const obj = refine(objectAt(e.clientX, e.clientY), e.clientX, e.clientY);
     points = [];
@@ -527,7 +527,7 @@ ask.addEventListener('mousedown', (e) => e.stopPropagation());
 
 window.addEventListener('resize', resize);
 
-window.grab.on('overlay:open', (data) => {
+window.encircle.on('overlay:open', (data) => {
   reset();
   info = data;
   setModel(data.model);
@@ -539,13 +539,13 @@ window.grab.on('overlay:open', (data) => {
       hint.classList.add('show');
       hintTimer = setTimeout(fadeHint, 2200);
     }
-    window.grab.send('overlay:ready', data.displayId);
+    window.encircle.send('overlay:ready', data.displayId);
   };
-  next.onerror = () => window.grab.send('overlay:ready', data.displayId);
+  next.onerror = () => window.encircle.send('overlay:ready', data.displayId);
   next.src = data.image;
 });
 
-window.grab.on('overlay:objects', (list) => {
+window.encircle.on('overlay:objects', (list) => {
   objWindows = Array.isArray(list) ? list : [];
   if (pointer && !drawing) {
     loadElements(windowAt(pointer.x, pointer.y));
@@ -553,8 +553,8 @@ window.grab.on('overlay:objects', (list) => {
   }
 });
 
-window.grab.on('overlay:reset', reset);
-window.grab.on('overlay:clear-selection', () => { sel = null; loop = null; hover = null; hideAsk(); render(); });
+window.encircle.on('overlay:reset', reset);
+window.encircle.on('overlay:clear-selection', () => { sel = null; loop = null; hover = null; hideAsk(); render(); });
 
 accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || accent;
 resize();

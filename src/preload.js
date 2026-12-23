@@ -3,9 +3,9 @@ const { contextBridge, ipcRenderer } = require('electron');
 const SEND = new Set([
   'overlay:cancel', 'overlay:submit', 'overlay:selecting', 'overlay:ready',
   'answer:followup', 'answer:brief', 'answer:retry', 'answer:stop', 'answer:close', 'answer:pin', 'answer:opacity',
-  'answer:idle', 'answer:active', 'answer:model', 'answer:grab', 'clipboard:write',
+  'answer:idle', 'answer:active', 'answer:model', 'answer:capture', 'clipboard:write',
   'dashboard:open', 'settings:open', 'claude:login', 'open:console',
-  'settings:recording', 'dash:grab', 'dash:close', 'dash:minimize',
+  'settings:recording', 'dash:capture', 'dash:close', 'dash:minimize',
 ]);
 const INVOKE = new Set([
   'overlay:elements', 'answer:save', 'settings:get', 'settings:save', 'settings:test-key',
@@ -17,7 +17,7 @@ const ON = new Set([
   'dash:tab', 'dash:changed',
 ]);
 
-contextBridge.exposeInMainWorld('grab', {
+contextBridge.exposeInMainWorld('encircle', {
   send: (ch, data) => { if (SEND.has(ch)) ipcRenderer.send(ch, data); },
   invoke: (ch, data) => (INVOKE.has(ch) ? ipcRenderer.invoke(ch, data) : Promise.reject(new Error('blocked'))),
   on: (ch, fn) => { if (ON.has(ch)) ipcRenderer.on(ch, (_e, data) => fn(data)); },

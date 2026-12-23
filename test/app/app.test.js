@@ -63,9 +63,9 @@ test('settings: unsaved changes stay, refused shortcuts change nothing', async (
   await dash.keyboard.press('Escape');
   await until(registered, 'the shortcut to come back');
 
-  const refused = await dash.evaluate(() => window.grab.invoke('settings:save', { shortcut: 'Shift+A', history: false }));
+  const refused = await dash.evaluate(() => window.encircle.invoke('settings:save', { shortcut: 'Shift+A', history: false }));
   assert.strictEqual(refused.ok, false);
-  assert.strictEqual((await dash.evaluate(() => window.grab.invoke('settings:get'))).history, true);
+  assert.strictEqual((await dash.evaluate(() => window.encircle.invoke('settings:get'))).history, true);
 
   await dash.click('#saveBtn');
   await until(() => g.saved('config.json').model === 'smart', 'the settings file');
@@ -121,7 +121,7 @@ test('history: search follow-ups, open links, continue, missing pictures', async
 test('cancelling a capture closes it and sends nothing', async (t) => {
   const g = await launch(t);
   await g.secondCopy();
-  await (await g.page('dashboard')).evaluate(() => window.grab.send('dash:grab'));
+  await (await g.page('dashboard')).evaluate(() => window.encircle.send('dash:capture'));
   await until(async () => (await g.visible()).includes('overlay'), 'the capture screen');
   await (await g.page('overlay')).keyboard.press('Escape');
   await until(async () => !(await g.visible()).includes('overlay'), 'the capture screen to close');
