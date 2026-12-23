@@ -26,6 +26,10 @@
   --fill: rgba(255, 255, 255, 0.06);
   --fill-2: rgba(255, 255, 255, 0.11);
   --code-bg: rgba(0, 0, 0, 0.28);
+  --code-keyword: #c4a7ff;
+  --code-string: #9fdcb0;
+  --code-number: #ffc48a;
+  --code-title: #8fc7ff;
   --danger: #ff6961;
   --shadow: 0 18px 50px rgba(0, 0, 0, 0.40), 0 1px 3px rgba(0, 0, 0, 0.25);
   color-scheme: dark;
@@ -51,6 +55,10 @@
     --fill: rgba(27, 24, 48, 0.045);
     --fill-2: rgba(27, 24, 48, 0.085);
     --code-bg: rgba(255, 255, 255, 0.6);
+    --code-keyword: #6b2fd6;
+    --code-string: #14713a;
+    --code-number: #a04a00;
+    --code-title: #0b5cad;
     --danger: #c4001a;
     --shadow: 0 18px 50px rgba(30, 20, 80, 0.16), 0 1px 3px rgba(0, 0, 0, 0.08);
     color-scheme: light;
@@ -58,6 +66,7 @@
 }
 
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 
 html, body {
   margin: 0;
@@ -122,7 +131,7 @@ button { font: inherit; color: inherit; }
 .wordmark .mark { width: 18px; height: 18px; flex: none; }
 .wordmark .word {
   font-family: var(--display);
-  font-weight: 800; font-size: 18px; letter-spacing: -0.06em; line-height: 1;
+  font-weight: 800; font-size: 18px; letter-spacing: -0.06em; line-height: 1.25;
   background: var(--grad);
   -webkit-background-clip: text; background-clip: text; color: transparent;
   padding-right: 2px;

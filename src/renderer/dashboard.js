@@ -1,6 +1,5 @@
-const { marked, katex } = window.Vendor;
+const { render: md, wire, esc } = window.Markdown;
 const $ = (id) => document.getElementById(id);
-const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const DEFAULT_SHORTCUT = 'Control+Q';
 const TITLES = { home: 'Home', history: 'History', settings: 'Settings' };
 
@@ -11,17 +10,6 @@ let selected = null;
 let form = {};
 let recording = false;
 let toastTimer = null;
-
-marked.use({ gfm: true, renderer: { html({ text }) { return esc(text); } } });
-function md(src) {
-  const math = [];
-  const hold = (h) => `@@M${math.push(h) - 1}@@`;
-  const k = (t, d) => { try { return katex.renderToString(t, { displayMode: d, throwOnError: false, strict: 'ignore' }); } catch { return esc(t); } };
-  const parts = String(src || '').split(/(```[\s\S]*?(?:```|$)|`[^`\n]*`)/g).map((p, i) => (i % 2 ? p : p
-    .replace(/\$\$([\s\S]+?)\$\$/g, (_, t) => hold(k(t.trim(), true)))
-    .replace(/(^|[^\\$\w])\$(?!\s)([^$\n]+?)(?<!\s)\$(?![\w$])/g, (_, pre, t) => pre + hold(k(t, false)))));
-  return marked.parse(parts.join('')).replace(/@@M(\d+)@@/g, (_, n) => math[n] || '');
-}
 
 const pretty = (s) => s.replace('CommandOrControl', 'Ctrl').replace('Control', 'Ctrl').replace('Command', 'Cmd').split('+');
 function ago(ts) {
@@ -204,6 +192,7 @@ $('histDetail').addEventListener('click', async (e) => {
     await refresh();
   }
 });
+wire($('histDetail'), (code) => { window.grab.send('clipboard:write', code); toast('Code copied'); });
 $('clearAll').addEventListener('click', async () => {
   const b = $('clearAll');
   if (!data.list.length) return;

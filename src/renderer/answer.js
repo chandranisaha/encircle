@@ -1,4 +1,4 @@
-const { marked, katex, hljs } = window.Vendor;
+const { render: renderMarkdown, wire, esc } = window.Markdown;
 
 const params = new URLSearchParams(location.search);
 const frozen = params.get('glass') !== 'native';
@@ -31,43 +31,6 @@ let renderQueued = false;
 let idleTimer = null;
 let faded = false;
 let toastTimer = null;
-
-const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-
-marked.use({
-  gfm: true,
-  breaks: false,
-  renderer: {
-    html({ text }) { return esc(text); },
-    code({ text, lang }) {
-      const language = (lang || '').trim().split(/\s+/)[0].toLowerCase();
-      let body;
-      try {
-        body = language && hljs.getLanguage(language) ? hljs.highlight(text, { language, ignoreIllegals: true }).value : esc(text);
-      } catch { body = esc(text); }
-      return `<div class="code"><div class="code-head"><span>${esc(language || 'text')}</span><button data-copy>Copy</button></div><pre><code class="hljs">${body}</code></pre></div>`;
-    },
-  },
-});
-
-function renderMath(tex, display) {
-  try { return katex.renderToString(tex, { displayMode: display, throwOnError: false, output: 'html', strict: 'ignore' }); } catch { return esc(tex); }
-}
-
-function renderMarkdown(src) {
-  const math = [];
-  const hold = (html) => `@@GRABMATH${math.push(html) - 1}@@`;
-  const parts = src.split(/(```[\s\S]*?(?:```|$)|~~~[\s\S]*?(?:~~~|$)|`[^`\n]*`)/g);
-  const prepared = parts.map((part, i) => {
-    if (i % 2 === 1) return part;
-    return part
-      .replace(/\$\$([\s\S]+?)\$\$/g, (_, t) => hold(renderMath(t.trim(), true)))
-      .replace(/\\\[([\s\S]+?)\\\]/g, (_, t) => hold(renderMath(t.trim(), true)))
-      .replace(/\\\(([\s\S]+?)\\\)/g, (_, t) => hold(renderMath(t.trim(), false)))
-      .replace(/(^|[^\\$\w])\$(?!\s)([^$\n]+?)(?<!\s)\$(?![\w$])/g, (_, pre, t) => pre + hold(renderMath(t, false)));
-  }).join('');
-  return marked.parse(prepared).replace(/@@GRABMATH(\d+)@@/g, (_, n) => math[Number(n)] || '');
-}
 
 function placeBackdrop(win) {
   if (!frozen) return;
@@ -346,12 +309,7 @@ opacity.addEventListener('input', () => {
 go.addEventListener('click', () => (busy ? window.grab.send('answer:stop') : sendFollowUp()));
 follow.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); sendFollowUp(); } });
 
-log.addEventListener('click', (e) => {
-  const copy = e.target.closest('[data-copy]');
-  if (copy) { copyText(copy.closest('.code').querySelector('code').innerText, 'Code copied'); return; }
-  const a = e.target.closest('a[href]');
-  if (a) { e.preventDefault(); window.open(a.href); }
-});
+wire(log, (code) => copyText(code, 'Code copied'));
 
 window.addEventListener('keydown', (e) => {
   const mod = e.ctrlKey || e.metaKey;
