@@ -10,17 +10,17 @@
   <canvas id="stage"></canvas>
   <div id="hint" class="hint glass">
     <svg class="hint-mark" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-dasharray="44 9.4" transform="rotate(-50 12 12)"/><circle cx="12" cy="12" r="3" fill="currentColor"/></svg>
-    Click an object <span class="dot"></span> Circle or drag <span class="dot"></span> <kbd>Ctrl A</kbd> whole screen <span class="dot"></span> <kbd>Esc</kbd> cancel
+    <span><b>Click</b> an object</span>
+    <span><b>Circle</b> or <b>drag</b> an area</span>
+    <span><kbd>Ctrl A</kbd>whole screen</span>
+    <span><kbd>Esc</kbd>cancel</span>
   </div>
 
   <div id="ask" class="ask glass" hidden>
     <div class="ask-row">
       <canvas id="thumb" class="thumb" width="72" height="72"></canvas>
-      <input id="q" type="text" placeholder="Ask about this..." autocomplete="off" spellcheck="false">
-      <div class="seg" id="model">
-        <button data-model="fast">Fast</button>
-        <button data-model="smart">Smart</button>
-      </div>
+      <input id="q" type="text" placeholder="Ask about this, or Tab for quick actions" autocomplete="off" spellcheck="false">
+      <button class="toggle" id="model" title="Click to switch model">Fast</button>
       <button id="send" class="send" title="Send (Enter)">
         <svg viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
       </button>

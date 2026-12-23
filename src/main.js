@@ -38,7 +38,7 @@ if (!app.requestSingleInstanceLock()) {
 const preload = path.join(__dirname, 'preload.js');
 const configPath = () => path.join(app.getPath('userData'), 'config.json');
 const nativeGlass = process.platform === 'darwin';
-const panelColor = () => (nativeTheme.shouldUseDarkColors ? '#16131f' : '#f4f2fa');
+const panelColor = () => (nativeTheme.shouldUseDarkColors ? '#1a1726' : '#f6f4ff');
 
 let config = {};
 let tray = null;
@@ -99,7 +99,7 @@ function trayIcon() {
       const dot = Math.max(0, 1 - Math.max(0, d - 3.2));
       const a = Math.min(1, ring + dot);
       const i = (y * size + x) * 4;
-      buf[i] = 247; buf[i + 1] = 92; buf[i + 2] = 168; buf[i + 3] = Math.round(a * 255);
+      buf[i] = 247; buf[i + 1] = 106; buf[i + 2] = 124; buf[i + 3] = Math.round(a * 255);
     }
   }
   return nativeImage.createFromBitmap(buf, { width: size, height: size, scaleFactor: 2 });
@@ -119,7 +119,7 @@ function registerShortcut() {
 
 function updateTray() {
   if (!tray) return;
-  tray.setToolTip(`grab · ${prettyShortcut(config.shortcut)} to select and ask`);
+  tray.setToolTip(`grab: press ${prettyShortcut(config.shortcut)} to select and ask`);
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: `Grab now (${prettyShortcut(config.shortcut)})`, click: startGrab },
     { label: 'Open dashboard', click: () => openDashboard('home') },

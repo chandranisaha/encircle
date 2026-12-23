@@ -8,7 +8,7 @@ const CHIPS = [
   { label: 'Copy text', prompt: 'Transcribe the exact text in this image. Return only the text.' },
 ];
 const MAX_EDGE = 1500;
-const DIM = 'rgba(10, 4, 22, 0.5)';
+const DIM = 'rgba(12, 10, 26, 0.5)';
 const MIN_OBJ_W = 14;
 const MIN_OBJ_H = 10;
 
@@ -31,7 +31,7 @@ let shift = false;
 let activeChip = -1;
 let model = 'fast';
 let hintTimer = null;
-let accent = '#a855f7';
+let accent = '#7c6af7';
 let objWindows = [];
 const elements = new Map();
 let hover = null;
@@ -46,25 +46,22 @@ CHIPS.forEach((c, i) => {
   b.addEventListener('click', () => { activeChip = i; submit(); });
   chipsEl.appendChild(b);
 });
-const tabHint = document.createElement('span');
-tabHint.className = 'tab-hint';
-tabHint.textContent = 'Tab to pick';
-chipsEl.appendChild(tabHint);
-
 modelEl.addEventListener('mousedown', (e) => e.preventDefault());
-modelEl.addEventListener('click', (e) => {
-  const b = e.target.closest('button');
-  if (b) setModel(b.dataset.model);
-});
+modelEl.addEventListener('click', () => setModel(model === 'smart' ? 'fast' : 'smart'));
 
 function setModel(m) {
   model = m === 'smart' ? 'smart' : 'fast';
-  for (const b of modelEl.children) b.classList.toggle('active', b.dataset.model === model);
+  modelEl.textContent = model === 'smart' ? 'Smart' : 'Fast';
+  modelEl.classList.toggle('smart', model === 'smart');
+  modelEl.title = `${model === 'smart' ? 'Smart (Sonnet)' : 'Fast (Haiku)'}. Click to switch.`;
 }
 
 function setChip(i) {
   activeChip = i;
-  [...chipsEl.querySelectorAll('.chip')].forEach((b, j) => b.classList.toggle('active', j === i));
+  [...chipsEl.querySelectorAll('.chip')].forEach((b, j) => {
+    b.classList.toggle('active', j === i);
+    if (j === i) b.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  });
 }
 
 function resize() {
@@ -108,7 +105,7 @@ function loadElements(w) {
 function labelOf(kind, name) {
   const k = (kind || '').replace(/([a-z])([A-Z])/g, '$1 $2');
   const n = (name || '').trim();
-  if (n && k) return `${k} · ${n.length > 40 ? n.slice(0, 39) + '…' : n}`;
+  if (n && k) return `${k}: ${n.length > 40 ? n.slice(0, 39) + '…' : n}`;
   return n || k || 'Object';
 }
 
@@ -283,14 +280,14 @@ function tag(r, text) {
   let y = r.y - h - 6;
   if (y < 4) y = r.y + 6;
   x = Math.min(Math.max(4, x), window.innerWidth - w - 4);
-  ctx.fillStyle = 'rgba(28, 14, 48, 0.92)';
+  ctx.fillStyle = 'rgba(24, 21, 38, 0.94)';
   ctx.strokeStyle = accent;
   ctx.lineWidth = 1;
   ctx.beginPath();
   ctx.roundRect(x, y, w, h, 7);
   ctx.fill();
   ctx.stroke();
-  ctx.fillStyle = '#f3e8ff';
+  ctx.fillStyle = '#f4f2ff';
   ctx.textBaseline = 'middle';
   ctx.fillText(text, x + 9, y + h / 2 + 0.5);
   ctx.restore();
