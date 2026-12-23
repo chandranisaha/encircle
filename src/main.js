@@ -406,14 +406,15 @@ function streamClaudeCode(A, s, h) {
   }
   const msgs = s.messages;
   const last = msgs[msgs.length - 1];
-  const lastText = typeof last.content === 'string' ? last.content : last.content[1].text;
+  const lastText = textOf(last.content);
   let content = last.content;
   if (msgs.length > 1 && (!s.cc.alive() || s.ccTurns === 0)) {
+    const extra = typeof last.content === 'string' ? [] : last.content.filter((c) => c.type === 'image');
     const past = msgs.slice(0, -1).map((m, i) => {
       const text = typeof m.content === 'string' ? m.content : m.content.filter((c) => c.type === 'text').map((c) => c.text).join('\n');
       return `${m.role === 'user' ? (i === 0 ? 'Question' : 'Follow-up') : 'Your answer'}: ${text}`;
     }).join('\n\n');
-    content = [msgs[0].content[0], { type: 'text', text: `Earlier in this conversation about the image:\n\n${past}\n\nNew follow-up: ${lastText}` }];
+    content = [msgs[0].content[0], ...extra, { type: 'text', text: `Earlier in this conversation about the first image:\n\n${past}\n\nNew follow-up${extra.length ? ' (with the extra image attached)' : ''}: ${lastText}` }];
   }
   const cc = s.cc;
   cc.ask(content, {
@@ -429,6 +430,12 @@ function streamClaudeCode(A, s, h) {
   return { abort: () => cc.stop() };
 }
 
+function textOf(content) {
+  if (typeof content === 'string') return content;
+  const t = content.filter((c) => c.type === 'text');
+  return t.length ? t[t.length - 1].text : '';
+}
+
 function runTurn(A, { label, prompt } = {}) {
   const s = A.session;
   if (!s) return;
@@ -439,7 +446,7 @@ function runTurn(A, { label, prompt } = {}) {
   let text = '';
   const mine = () => A.session === s && s.turnId === turnId;
   const last = s.messages[s.messages.length - 1];
-  const q = label || (typeof last.content === 'string' ? last.content : last.content[1].text);
+  const q = label || textOf(last.content);
   const finish = () => {
     A.stream = null;
     s.messages.push({ role: 'assistant', content: text });
@@ -539,14 +546,19 @@ function registerIpc() {
     openAnswer({ image, question, model, rect, displayId, backdrop: captures.get(displayId) || null }).then((A) => { if (A) runTurn(A); });
   });
 
-  ipcMain.on('answer:followup', (e, question) => {
+  ipcMain.on('answer:followup', (e, payload) => {
     const A = answerOf(e.sender);
     const s = A?.session;
-    if (!s || !question.trim()) return;
+    const question = String((typeof payload === 'string' ? payload : payload?.text) || '').trim();
+    const images = (Array.isArray(payload?.images) ? payload.images : [])
+      .filter((d) => typeof d === 'string' && d.startsWith('data:image/png;base64,')).slice(0, 4)
+      .map((d) => ({ type: 'image', source: { type: 'base64', media_type: 'image/png', data: d.split(',')[1] } }));
+    if (!s || !question) return;
+    const content = images.length ? [...images, { type: 'text', text: question }] : question;
     const last = s.messages[s.messages.length - 1];
     if (last.role === 'user' && s.messages.length > 1) s.messages.pop();
-    else if (last.role === 'user') { last.content = [last.content[0], { type: 'text', text: question.trim() }]; return runTurn(A); }
-    s.messages.push({ role: 'user', content: question.trim() });
+    else if (last.role === 'user') { last.content = [last.content[0], ...images, { type: 'text', text: question }]; return runTurn(A); }
+    s.messages.push({ role: 'user', content });
     runTurn(A);
   });
 
