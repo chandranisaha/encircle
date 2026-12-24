@@ -4,7 +4,7 @@
 
 Press **Ctrl+Q**, circle something on your screen, and ask Claude about it. The answer opens in a small window next to what you circled, so you don't have to take a screenshot, switch to a browser and paste it in.
 
-![A chart circled on the frozen screen, with a question typed below it](docs/capture.png)
+https://github.com/user-attachments/assets/c54e81d9-9c90-4fd5-9970-f5c3b009d8e0
 
 Encircle runs on Windows 10 and 11. You need a paid Claude plan with Claude Code, or a Claude API key.
 
