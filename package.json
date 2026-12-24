@@ -3,7 +3,17 @@
   "productName": "Encircle",
   "version": "1.0.0",
   "description": "Circle anything on screen and ask Claude about it.",
+  "author": "Chandrani Saha",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/chandranisaha/encircle.git"
+  },
+  "homepage": "https://github.com/chandranisaha/encircle#readme",
+  "bugs": "https://github.com/chandranisaha/encircle/issues",
   "main": "src/main.js",
+  "engines": {
+    "node": ">=22.12"
+  },
   "scripts": {
     "build": "node scripts/build.js",
     "test": "node --test --test-timeout=20000 \"test/*.test.js\"",
@@ -49,11 +59,8 @@
       "perMachine": false,
       "runAfterFinish": true,
       "createDesktopShortcut": false,
-      "createStartMenuShortcut": true
-    },
-    "mac": {
-      "target": "dmg",
-      "category": "public.app-category.productivity"
+      "createStartMenuShortcut": true,
+      "artifactName": "Encircle-Setup-${version}.${ext}"
     }
   }
 }
