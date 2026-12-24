@@ -41,7 +41,7 @@ process.on('unhandledRejection', (err) => logLine(`unhandled rejection: ${err?.s
 const preload = path.join(__dirname, 'preload.js');
 const configPath = () => path.join(app.getPath('userData'), 'config.json');
 const nativeGlass = process.platform === 'darwin';
-const panelColor = () => (nativeTheme.shouldUseDarkColors ? '#1a1726' : '#f6f4ff');
+const panelColor = () => (nativeTheme.shouldUseDarkColors ? '#17161b' : '#ffffff');
 
 let config = {};
 let history = null;

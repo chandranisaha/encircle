@@ -4,138 +4,151 @@
   <meta charset="utf-8">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self' data:">
   <title>Encircle</title>
-  <link rel="stylesheet" href="glass.css">
+  <link rel="stylesheet" href="theme.css">
   <link rel="stylesheet" href="vendor/katex.min.css">
   <link rel="stylesheet" href="markdown.css">
   <link rel="stylesheet" href="dashboard.css">
 </head>
 <body>
   <div class="app">
-    <aside class="side">
-      <div class="side-top drag">
-        <div class="brand">
-          <svg aria-hidden="true" class="brand-mark" viewBox="0 0 24 24"><defs><linearGradient id="gb" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#d9d3ff"/><stop offset="1" stop-color="#7c6af7"/></linearGradient></defs><circle cx="12" cy="12" r="8.5" fill="none" stroke="url(#gb)" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="44 9.4" transform="rotate(-50 12 12)"/><circle cx="12" cy="12" r="3" fill="url(#gb)"/></svg>
-          <span class="brand-word">encircle</span>
-        </div>
+    <aside class="rail drag">
+      <div class="brand">
+        <svg aria-hidden="true" class="ring" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" stroke-dasharray="46.5 10" transform="rotate(-50 12 12)"/><circle cx="12" cy="12" r="3"/></svg>
+        <span>encircle</span>
       </div>
-      <nav class="nav" id="nav">
-        <button data-tab="home"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 11l8-6 8 6v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></svg>Home</button>
-        <button data-tab="history"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg>History<span class="count" id="navCount"></span></button>
-        <button data-tab="settings"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>Settings</button>
+      <button class="capture" id="captureNow">Capture <kbd id="sideKey">Ctrl Q</kbd></button>
+      <nav class="nav" id="nav" aria-label="Main">
+        <button data-tab="home"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 11l8-6.5 8 6.5v8a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z"/></svg>Home</button>
+        <button data-tab="history"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>History<span class="count" id="navCount"></span></button>
+        <button data-tab="settings"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 7h9M18 7h2M4 17h3M12 17h8"/><circle cx="15.5" cy="7" r="2.5"/><circle cx="9.5" cy="17" r="2.5"/></svg>Settings</button>
       </nav>
-      <div class="side-foot">
-        <div class="conn" id="sideConn"><span class="dot"></span><span class="txt">Checking connection</span></div>
-        <button class="capture-btn btn-accent" id="captureNow">
-          <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.5" stroke-dasharray="40 7.5" transform="rotate(-50 12 12)"/><circle cx="12" cy="12" r="2.4" class="fill"/></svg>
-          Capture <kbd id="sideKey">Ctrl Q</kbd>
-        </button>
-      </div>
+      <button class="conn" id="sideConn" data-goto="settings" title="Connection settings"><span class="dot"></span><span class="txt">Checking connection</span></button>
     </aside>
 
     <section class="main">
       <header class="titlebar drag">
         <h1 id="pageTitle">Home</h1>
-        <div class="win-btns nodrag">
+        <div class="win-btns">
           <button id="minBtn" title="Minimize" aria-label="Minimize"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 12h12"/></svg></button>
           <button id="closeBtn" title="Close" aria-label="Close"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
         </div>
       </header>
 
-      <div class="page" id="page-home">
-        <div class="hero">
-          <div class="hero-word" aria-label="Encircle">encircle</div>
-          <div class="hero-side">
-            <p>Select anything on your screen and ask Claude about it. Click an object, circle it, or drag a box.</p>
-            <div class="hero-keys"><kbd id="heroKey1">Ctrl</kbd><kbd id="heroKey2">Q</kbd><span>in any app</span></div>
+      <main class="page" id="page-home">
+        <section class="latest" id="latest"></section>
+        <section class="first" id="first" hidden>
+          <svg class="demo" viewBox="0 0 440 290" role="img" aria-label="A window with a chart. A loop is drawn around the chart and an answer opens beside it.">
+            <rect class="d-win" x="0" y="0" width="440" height="290" rx="12"/>
+            <path class="d-line" d="M0 34H440"/>
+            <circle class="d-ctl" cx="18" cy="17" r="4"/><circle class="d-ctl" cx="33" cy="17" r="4"/><circle class="d-ctl" cx="48" cy="17" r="4"/>
+            <path class="d-text" d="M28 62H150M28 80H196M28 98H172"/>
+            <path class="d-bars" d="M60 232V196M88 232V178M116 232V206M144 232V152M172 232V168M200 232V134"/>
+            <path class="d-axis" d="M42 232H218"/>
+            <path class="loop" pathLength="1" d="M166 112C110 102 24 122 22 184C20 250 92 262 144 258C208 254 246 226 240 176C235 128 180 104 128 118"/>
+            <g class="d-answer">
+              <rect class="d-card" x="262" y="118" width="154" height="112" rx="9"/>
+              <path class="d-strong" d="M278 142H362"/>
+              <path class="d-text" d="M278 164H400M278 180H392M278 196H400M278 212H346"/>
+            </g>
+          </svg>
+          <div>
+            <h2>Point at anything on your screen and ask</h2>
+            <p>Press <span id="firstKeys"></span> in any app. The screen freezes, and you choose what to ask about:</p>
+            <ul class="ways">
+              <li><b>Click</b> a button, picture or window</li>
+              <li><b>Circle</b> something by hand</li>
+              <li><b>Drag</b> a straight line to select a box</li>
+            </ul>
+            <button class="btn primary" id="firstCapture">Try it now</button>
           </div>
-        </div>
+        </section>
 
-        <div class="tiles">
-          <div class="tile"><b id="stToday">0</b><span class="lbl">captures today</span></div>
-          <div class="tile"><b id="stWeek">0</b><span class="lbl">in the last 7 days</span></div>
-          <div class="tile"><b id="stTotal">0</b><span class="lbl" id="stFollow">all time</span></div>
-          <div class="tile"><b id="stFirst">–</b><span class="lbl">median time to first words</span></div>
-        </div>
+        <section id="recentWrap">
+          <div class="head"><h2>Recent</h2><button class="link" data-goto="history">See all history</button></div>
+          <div class="sheet" id="recent"></div>
+        </section>
 
-        <div class="row2">
-          <div class="card chart-card">
-            <div class="card-head"><h2>Captures per day</h2><span class="muted" id="chartRange">Last 7 days</span></div>
+        <section class="activity" id="activity">
+          <div class="chart-box">
+            <div class="head"><h2>Captures in the last 7 days</h2></div>
             <div class="chart" id="chart"></div>
             <div class="tip" id="tip" hidden></div>
           </div>
-          <div class="card split-card">
-            <div class="card-head"><h2>Models used</h2></div>
-            <div class="split-row"><span>Fast</span><span class="muted">Haiku</span><b id="stFast">0</b></div>
-            <div class="split-row"><span>Smart</span><span class="muted">Sonnet</span><b id="stSmart">0</b></div>
-            <div class="card-head small"><h2>Connection</h2></div>
-            <div class="conn big" id="homeConn"><span class="dot"></span><span class="txt">Checking</span></div>
-          </div>
-        </div>
+          <dl class="facts">
+            <div><dt>Last 7 days</dt><dd id="stWeek">0</dd></div>
+            <div><dt>All time</dt><dd id="stTotal">0</dd></div>
+            <div><dt>Follow-up questions</dt><dd id="stFollow">0</dd></div>
+            <div><dt>Answered by Fast</dt><dd id="stFast">0</dd></div>
+            <div><dt>Answered by Smart</dt><dd id="stSmart">0</dd></div>
+            <div><dt>Usual wait for first words</dt><dd id="stFirst">–</dd></div>
+          </dl>
+        </section>
+      </main>
 
-        <div class="card-head"><h2>Recent</h2><button class="link" data-goto="history">See all</button></div>
-        <div class="recent" id="recent"></div>
-      </div>
-
-      <div class="page" id="page-history" hidden>
+      <main class="page page-history" id="page-history" hidden>
         <div class="toolbar">
           <div class="search">
             <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>
-            <input id="q" type="text" aria-label="Search history" placeholder="Search questions and answers" spellcheck="false">
+            <input id="q" type="text" aria-label="Search history" placeholder="Search questions and answers" title="Ctrl F" spellcheck="false">
           </div>
-          <div class="seg" id="filter">
+          <div class="seg" id="filter" role="group" aria-label="Show">
             <button data-f="all" class="active">All</button>
             <button data-f="fav">Starred</button>
             <button data-f="fast">Fast</button>
             <button data-f="smart">Smart</button>
           </div>
-          <button class="btn ghost danger" id="clearAll">Clear all</button>
+          <button class="btn quiet danger" id="clearAll">Clear all</button>
         </div>
         <div class="hist">
           <div class="hist-list" id="histList"></div>
-          <div class="hist-detail" id="histDetail">
-            <div class="empty-detail">Pick a capture to see it here.</div>
-          </div>
+          <article class="hist-detail" id="histDetail"><p class="blank">Choose a capture to read it here.</p></article>
         </div>
-      </div>
+      </main>
 
-      <div class="page" id="page-settings" hidden>
+      <main class="page page-settings" id="page-settings" hidden>
         <div class="settings">
-          <section class="card group">
-            <div class="g-head"><h2>Connect to Claude</h2>
-              <div class="seg" id="backend"><button data-backend="claude">Claude account</button><button data-backend="api">API key</button></div>
+          <section>
+            <h2>Claude</h2>
+            <div class="fields">
+              <div class="opt"><div><h3>Connect with</h3><p class="note" id="connNote"></p></div>
+                <div class="seg" id="backend" role="group" aria-label="Connect with"><button data-backend="claude">Claude account</button><button data-backend="api">API key</button></div></div>
+              <div class="line" id="connRow">
+                <div class="conn" id="setConn"><span class="dot"></span><span class="txt">Checking</span></div>
+                <button class="btn" id="signin">Sign in</button>
+              </div>
+              <div id="keyRow" hidden>
+                <div class="line"><input id="key" type="password" aria-label="Claude API key" placeholder="sk-ant-..." autocomplete="off" spellcheck="false"><button class="btn" id="test">Test</button></div>
+                <div class="line"><button class="btn quiet" id="getkey">Get a key</button><button class="btn quiet danger" id="clearkey">Remove key</button></div>
+              </div>
+              <div class="opt"><div><h3>Default model</h3><p class="note">Fast is Haiku. Smart is Sonnet: slower, better at hard questions.</p></div>
+                <div class="seg" id="model" role="group" aria-label="Default model"><button data-model="fast">Fast</button><button data-model="smart">Smart</button></div></div>
             </div>
-            <div class="conn-row" id="connRow">
-              <div class="conn big" id="setConn"><span class="dot"></span><span class="txt">Checking</span></div>
-              <button class="btn" id="signin">Sign in</button>
-            </div>
-            <div id="keyRow" hidden>
-              <div class="row"><input id="key" type="password" aria-label="Claude API key" placeholder="sk-ant-..." autocomplete="off" spellcheck="false"><button class="btn" id="test">Test</button><button class="btn ghost" id="getkey">Get a key</button><button class="btn ghost danger" id="clearkey">Remove key</button></div>
-            </div>
-            <p class="note" id="connNote"></p>
           </section>
 
-          <section class="card group">
-            <div class="g-head"><h2>Shortcut</h2></div>
-            <div class="row"><button class="recorder" id="shortcut" aria-label="Shortcut"></button><button class="btn ghost" id="resetkey">Reset to Ctrl Q</button></div>
-            <p class="note">Click the box and press a new combination with Ctrl, Alt or the Windows key. Esc cancels.</p>
+          <section>
+            <h2>Capture</h2>
+            <div class="fields">
+              <div class="opt"><div><h3>Shortcut</h3><p class="note">Select the box, then press Ctrl, Alt or the Windows key with another key. Esc cancels.</p></div>
+                <div class="line"><button class="recorder" id="shortcut" aria-label="Shortcut"></button><button class="btn quiet" id="resetkey">Reset</button></div></div>
+              <div class="opt"><div><h3>Click to select objects</h3><p class="note">Outlines the button, panel or window under the pointer. A click selects it.</p></div>
+                <button class="switch" id="objects" role="switch" aria-label="Click to select objects"><span></span></button></div>
+            </div>
           </section>
 
-          <section class="card group">
-            <div class="opt"><div><h3>Default model</h3><p class="note">Fast is Haiku. Smart is Sonnet.</p></div>
-              <div class="seg" id="model"><button data-model="fast">Fast</button><button data-model="smart">Smart</button></div></div>
-            <div class="opt"><div><h3>Click to select objects</h3><p class="note">Hover highlights buttons, panels and windows; click selects them.</p></div>
-              <button class="switch" id="objects" role="switch" aria-label="Click to select objects"><span></span></button></div>
-            <div class="opt"><div><h3>Keep history</h3><p class="note">Saves each capture on this computer only, for the dashboard.</p></div>
-              <button class="switch" id="history" role="switch" aria-label="Keep history"><span></span></button></div>
-            <div class="opt"><div><h3>Launch at login</h3><p class="note">Encircle waits in the tray, ready for the shortcut.</p></div>
-              <button class="switch" id="login" role="switch" aria-label="Launch at login"><span></span></button></div>
-            <div class="opt"><div><h3>Answer window opacity</h3><p class="note">Lower it to see through the frosted glass.</p></div>
-              <label class="range"><input id="opacity" type="range" aria-label="Answer window opacity" min="40" max="100" step="1"><b id="opval"></b></label></div>
+          <section>
+            <h2>This computer</h2>
+            <div class="fields">
+              <div class="opt"><div><h3>Keep history</h3><p class="note">Saves your captures and answers on this computer.</p></div>
+                <button class="switch" id="history" role="switch" aria-label="Keep history"><span></span></button></div>
+              <div class="opt"><div><h3>Launch at login</h3><p class="note">Encircle waits in the tray, ready for the shortcut.</p></div>
+                <button class="switch" id="login" role="switch" aria-label="Launch at login"><span></span></button></div>
+              <div class="opt"><div><h3>Answer window opacity</h3><p class="note">Lower it to see what is behind an answer.</p></div>
+                <label class="range"><input id="opacity" type="range" aria-label="Answer window opacity" min="40" max="100" step="1"><b id="opval"></b></label></div>
+            </div>
           </section>
-
-          <div class="save-row"><span class="status" id="status" role="status"></span><button class="btn btn-accent wide" id="saveBtn">Save changes</button></div>
         </div>
-      </div>
+        <div class="save-row"><span class="status" id="status" role="status"></span><button class="btn primary" id="saveBtn">Save changes</button></div>
+      </main>
     </section>
   </div>
   <div class="toast" id="toast" role="status"></div>

@@ -20,8 +20,17 @@ function ago(ts) {
   if (s < 7 * 86400) return `${Math.floor(s / 86400)} d ago`;
   return new Date(ts).toLocaleDateString();
 }
+function dayName(ts) {
+  const midnight = new Date().setHours(0, 0, 0, 0);
+  const then = new Date(ts).setHours(0, 0, 0, 0);
+  const back = Math.round((midnight - then) / 86400000);
+  if (back === 0) return 'Today';
+  if (back === 1) return 'Yesterday';
+  if (back > 1 && back < 7) return new Date(ts).toLocaleDateString(undefined, { weekday: 'long' });
+  return new Date(ts).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
+}
 const fmtMs = (ms) => (ms == null ? '–' : ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(1)} s`);
-const snippet = (t) => String(t || '').replace(/```[\s\S]*?```/g, '[code]').replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/[#*_`>$]/g, '').replace(/\s+/g, ' ').trim();
+const snippet = (t) => String(t || '').replace(/```[\s\S]*?```/g, '[code]').replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/^\s*(?:[-*+]|\d+\.)\s+/gm, '').replace(/[#*_`>$]/g, '').replace(/\s+/g, ' ').trim();
 
 function toast(msg) {
   const t = $('toast');
@@ -35,15 +44,19 @@ function toast(msg) {
 
 function show(next) {
   tab = TITLES[next] ? next : 'home';
-  for (const b of $('nav').children) b.classList.toggle('active', b.dataset.tab === tab);
+  for (const b of $('nav').children) {
+    b.classList.toggle('active', b.dataset.tab === tab);
+    if (b.dataset.tab === tab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+  }
   for (const k of Object.keys(TITLES)) $(`page-${k}`).hidden = k !== tab;
   $('pageTitle').textContent = TITLES[tab];
+  if (tab === 'home' && data.stats) renderChart(data.stats.days);
 }
 $('nav').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) show(b.dataset.tab); });
 document.addEventListener('click', (e) => { const g = e.target.closest('[data-goto]'); if (g) show(g.dataset.goto); });
 $('minBtn').addEventListener('click', () => window.encircle.send('dash:minimize'));
 $('closeBtn').addEventListener('click', () => window.encircle.send('dash:close'));
-$('captureNow').addEventListener('click', () => window.encircle.send('dash:capture'));
+for (const id of ['captureNow', 'firstCapture']) $(id).addEventListener('click', () => window.encircle.send('dash:capture'));
 
 // ---------- connection ----------
 
@@ -54,35 +67,66 @@ function connState(s) {
 }
 function paintConn(el, s) {
   const [cls, txt] = connState(s);
-  el.className = `conn ${el.classList.contains('big') ? 'big ' : ''}${cls}`;
+  el.className = `conn ${cls}`;
   el.querySelector('.txt').textContent = txt;
 }
 
 // ---------- home ----------
 
+// The hand-drawn loop. It stretches to fit the picture it goes around.
+const LOOP = '<svg aria-hidden="true" viewBox="0 0 160 100" preserveAspectRatio="none"><path class="loop" pathLength="1" d="M104 5C62 -1 5 8 3 47C1 88 48 98 88 96C136 94 159 76 157 46C155 14 112 1 66 7"/></svg>';
+const keyCaps = (s) => `<kbd>${pretty(s).map(esc).join('</kbd> <kbd>')}</kbd>`;
+let latestId = null;
+
+function renderLatest(e) {
+  const shape = Math.min(2.3, Math.max(1.3, (e.width / e.height) || 1.6));
+  $('latest').innerHTML = `
+    <button class="pick" style="aspect-ratio:${shape}" data-open="${e.id}" aria-label="Open your latest capture"><span class="shot" style="background-image:url('${e.thumb}')"></span>${LOOP}</button>
+    <div>
+      <h2>${esc(e.question)}</h2>
+      <p>${esc(snippet(e.answer)) || 'No answer was saved.'}</p>
+      <span class="when">${ago(e.ts)}, with ${e.model === 'smart' ? 'Smart' : 'Fast'}</span>
+      <div class="acts"><button class="btn primary" data-reopen="${e.id}">Continue</button><button class="btn" data-open="${e.id}">Read it all</button></div>
+    </div>`;
+  // The list only carries small previews; swap in the full picture when it arrives.
+  window.encircle.invoke('dash:entry', e.id).then((full) => {
+    const shot = $('latest').querySelector('.shot');
+    if (full?.image && latestId === e.id && shot) shot.style.backgroundImage = `url('${full.image}')`;
+  });
+}
+
 function renderHome() {
   const st = data.stats;
-  $('stToday').textContent = st.today;
   $('stWeek').textContent = st.week;
   $('stTotal').textContent = st.total;
-  $('stFollow').textContent = `all time, plus ${st.followups} follow-up${st.followups === 1 ? '' : 's'}`;
+  $('stFollow').textContent = st.followups;
   $('stFirst').textContent = fmtMs(st.medianFirstMs);
   $('stFast').textContent = st.fast;
   $('stSmart').textContent = st.smart;
+  const [latest] = data.list;
+  const recent = data.list.slice(1, 9);
+  $('first').hidden = !!latest;
+  $('latest').hidden = !latest;
+  $('activity').hidden = !latest;
+  $('recentWrap').hidden = !recent.length;
+  $('firstKeys').innerHTML = keyCaps(data.settings.shortcut);
   renderChart(st.days);
-  const recent = data.list.slice(0, 6);
-  $('recent').innerHTML = recent.length ? recent.map((e) => `
-    <button class="rcard" data-open="${e.id}">
-      <div class="img" style="background-image:url('${e.thumb}')"></div>
-      <div class="body"><div class="qq">${esc(e.question)}</div><div class="aa">${esc(snippet(e.answer)) || '<span class="muted">No answer saved</span>'}</div><div class="when">${ago(e.ts)}, ${e.model === 'smart' ? 'Smart' : 'Fast'}</div></div>
-    </button>`).join('')
-    : `<div class="empty">No captures yet. Press <kbd>${pretty(data.settings.shortcut).join('</kbd> + <kbd>')}</kbd> anywhere, then click, circle or drag over something.</div>`;
+  if (latest && (latest.id !== latestId || latest.answer !== $('latest').dataset.answer)) {
+    latestId = latest.id;
+    $('latest').dataset.answer = latest.answer;
+    renderLatest(latest);
+  }
+  $('recent').innerHTML = recent.map((e) => `
+    <button class="frame" data-open="${e.id}" title="${esc(e.question)}">
+      <span class="shot" style="background-image:url('${e.thumb}')">${LOOP}</span>
+      <span class="qq">${esc(e.question)}</span><span class="when">${ago(e.ts)}</span>
+    </button>`).join('');
 }
 
 function renderChart(days) {
   const el = $('chart');
   const W = el.clientWidth || 520;
-  const H = el.clientHeight || 150;
+  const H = el.clientHeight || 156;
   const padB = 22;
   const padT = 18;
   const max = Math.max(1, ...days.map((d) => d.count));
@@ -99,7 +143,7 @@ function renderChart(days) {
     const path = h ? `M${x},${H - padB} V${y + r} Q${x},${y} ${x + r},${y} H${x + bw - r} Q${x + bw},${y} ${x + bw},${y + r} V${H - padB} Z` : '';
     svg += `<rect class="hit" x="${i * slot}" y="0" width="${slot}" height="${H}" data-i="${i}"/>`;
     if (h) svg += `<path class="bar" d="${path}" data-i="${i}"/>`;
-    if (i === days.length - 1 || d.count === max) svg += `<text class="val" x="${x + bw / 2}" y="${y - 6}" text-anchor="middle">${d.count}</text>`;
+    if (d.count) svg += `<text class="val" x="${x + bw / 2}" y="${y - 6}" text-anchor="middle">${d.count}</text>`;
     svg += `<text class="axis" x="${x + bw / 2}" y="${H - 6}" text-anchor="middle">${i === days.length - 1 ? 'Today' : names[i]}</text>`;
   });
   el.innerHTML = svg + '</svg>';
@@ -108,6 +152,7 @@ function renderChart(days) {
     hit.addEventListener('mouseenter', () => {
       const i = Number(hit.dataset.i);
       const d = days[i];
+      el.classList.add('hover');
       el.querySelectorAll('.bar').forEach((b) => b.classList.toggle('on', b.dataset.i === String(i)));
       tip.innerHTML = `${new Date(d.day).toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' })}<br><b>${d.count}</b> capture${d.count === 1 ? '' : 's'}`;
       tip.hidden = false;
@@ -116,7 +161,7 @@ function renderChart(days) {
       tip.style.left = `${card.left - parent.left + i * slot + slot / 2}px`;
       tip.style.top = `${card.top - parent.top + 8}px`;
     });
-    hit.addEventListener('mouseleave', () => { tip.hidden = true; el.querySelectorAll('.bar').forEach((b) => b.classList.remove('on')); });
+    hit.addEventListener('mouseleave', () => { tip.hidden = true; el.classList.remove('hover'); el.querySelectorAll('.bar').forEach((b) => b.classList.remove('on')); });
   });
 }
 
@@ -136,13 +181,18 @@ const STAR = '<svg class="star" viewBox="0 0 24 24"><path d="M12 3l2.7 5.6 6.1.9
 
 function renderList() {
   const items = filtered();
-  $('histList').innerHTML = items.length ? items.map((e) => `
-    <button class="hitem ${e.id === selected ? 'active' : ''}" data-id="${e.id}">
-      <div class="th" style="background-image:url('${e.thumb}')"></div>
-      <div class="tx"><div class="qq">${esc(e.question)}</div><div class="aa">${esc(snippet(e.answer))}</div></div>
-      <div class="side-info">${e.favorite ? STAR : ''}<span>${ago(e.ts)}</span></div>
-    </button>`).join('')
-    : `<div class="empty">${data.list.length ? 'Nothing matches.' : 'Your captures will show up here.'}</div>`;
+  let day = '';
+  $('histList').innerHTML = items.length ? items.map((e) => {
+    const name = dayName(e.ts);
+    const heading = name === day ? '' : `<h2 class="day">${name}</h2>`;
+    day = name;
+    return `${heading}
+    <button class="hitem ${e.id === selected ? 'active' : ''}" data-id="${e.id}" title="${esc(e.question)}">
+      <span class="th" style="background-image:url('${e.thumb}')"></span>
+      <span class="tx"><span class="qq"><span>${esc(e.question)}</span>${e.favorite ? STAR : ''}</span><span class="aa">${esc(snippet(e.answer)) || 'No answer was saved'}</span></span>
+    </button>`;
+  }).join('')
+    : `<p class="blank">${data.list.length ? 'No captures match. Try another word or choose All.' : 'Your captures will show up here.'}</p>`;
   $('navCount').textContent = data.list.length || '';
 }
 
@@ -150,30 +200,41 @@ async function openEntry(id) {
   selected = id;
   renderList();
   const e = await window.encircle.invoke('dash:entry', id);
-  if (!e) { $('histDetail').innerHTML = '<div class="empty-detail">This capture was deleted.</div>'; return; }
+  if (!e) { $('histDetail').innerHTML = '<p class="blank">This capture was deleted.</p>'; return; }
   const turns = e.turns.length ? e.turns : [{ q: e.question, a: '' }];
+  const time = new Date(e.ts).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
   $('histDetail').innerHTML = `
-    ${e.image ? `<img class="d-img" src="${e.image}" alt="">` : ''}
+    <h2>${esc(turns[0].q)}</h2>
+    <p class="d-meta">${time}, ${e.model === 'smart' ? 'Smart (Sonnet)' : 'Fast (Haiku)'}${turns[0].firstMs != null ? `, first words in ${fmtMs(turns[0].firstMs)}` : ''}</p>
     <div class="d-actions">
-      <button class="btn btn-accent" data-act="reopen" ${e.image ? '' : 'disabled title="The picture of this capture is missing"'}><svg viewBox="0 0 24 24"><path d="M4 12h12M12 6l6 6-6 6"/></svg>Continue</button>
-      <button class="btn" data-act="copy"><svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>Copy answer</button>
-      <button class="btn ${e.favorite ? 'on' : ''}" data-act="fav"><svg viewBox="0 0 24 24"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg>${e.favorite ? 'Starred' : 'Star'}</button>
-      <button class="btn ghost danger" data-act="del"><svg viewBox="0 0 24 24"><path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12"/></svg>Delete</button>
+      <button class="btn primary" data-act="reopen" ${e.image ? '' : 'disabled'}>Continue</button>
+      <button class="btn" data-act="copy">Copy answer</button>
+      <button class="btn ${e.favorite ? 'on' : ''}" data-act="fav" aria-pressed="${!!e.favorite}"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg>${e.favorite ? 'Starred' : 'Star'}</button>
+      <button class="btn quiet danger" data-act="del">Delete</button>
     </div>
-    <div class="d-meta">${new Date(e.ts).toLocaleString()}, ${e.model === 'smart' ? 'Smart (Sonnet)' : 'Fast (Haiku)'}, ${e.width}×${e.height} px${turns[0].firstMs != null ? `, first words in ${fmtMs(turns[0].firstMs)}` : ''}</div>
-    ${turns.map((t) => `<div class="d-turn"><div class="d-q">${esc(t.q)}</div><div class="md">${md(t.a)}</div></div>`).join('')}`;
+    ${e.image ? `<img class="d-img" src="${e.image}" alt="What you captured">` : '<p class="missing">The picture of this capture is missing, so it can be read but not continued.</p>'}
+    ${turns.map((t, i) => `<div class="d-turn">${i ? `<h3>${esc(t.q)}</h3>` : ''}<div class="md">${md(t.a)}</div></div>`).join('')}`;
   $('histDetail').dataset.id = id;
   $('histDetail').dataset.answer = turns[turns.length - 1].a || '';
 }
 
 $('histList').addEventListener('click', (e) => { const b = e.target.closest('.hitem'); if (b) openEntry(b.dataset.id); });
-$('recent').addEventListener('click', (e) => { const b = e.target.closest('[data-open]'); if (b) { show('history'); openEntry(b.dataset.open); } });
+async function reopen(id) { toast(await window.encircle.invoke('dash:reopen', id) ? 'Opened in an answer window' : 'The picture of this capture is missing'); }
+$('page-home').addEventListener('click', (e) => {
+  const open = e.target.closest('[data-open]');
+  const again = e.target.closest('[data-reopen]');
+  if (open) {
+    show('history');
+    openEntry(open.dataset.open).then(() => $('histList').querySelector('.active')?.scrollIntoView({ block: 'center' }));
+  }
+  if (again) reopen(again.dataset.reopen);
+});
 $('q').addEventListener('input', renderList);
 $('filter').addEventListener('click', (e) => {
   const b = e.target.closest('button');
   if (!b) return;
   filter = b.dataset.f;
-  for (const x of $('filter').children) x.classList.toggle('active', x === b);
+  for (const x of $('filter').children) { x.classList.toggle('active', x === b); x.setAttribute('aria-pressed', x === b); }
   renderList();
 });
 $('histDetail').addEventListener('click', async (e) => {
@@ -181,14 +242,14 @@ $('histDetail').addEventListener('click', async (e) => {
   if (!b) return;
   const id = $('histDetail').dataset.id;
   const act = b.dataset.act;
-  if (act === 'reopen') toast(await window.encircle.invoke('dash:reopen', id) ? 'Opened in an answer window' : 'The picture of this capture is missing');
+  if (act === 'reopen') reopen(id);
   if (act === 'copy') { window.encircle.send('clipboard:write', $('histDetail').dataset.answer); toast('Answer copied'); }
   if (act === 'fav') { await window.encircle.invoke('dash:favorite', id); await refresh(); openEntry(id); }
   if (act === 'del') {
     if (b.dataset.armed !== '1') { b.dataset.armed = '1'; b.lastChild.textContent = 'Click again to delete'; return; }
     await window.encircle.invoke('dash:delete', id);
     selected = null;
-    $('histDetail').innerHTML = '<div class="empty-detail">Deleted.</div>';
+    $('histDetail').innerHTML = '<p class="blank">Deleted.</p>';
     await refresh();
   }
 });
@@ -200,7 +261,7 @@ $('clearAll').addEventListener('click', async () => {
   await window.encircle.invoke('dash:clear');
   b.dataset.armed = ''; b.textContent = 'Clear all';
   selected = null;
-  $('histDetail').innerHTML = '<div class="empty-detail">History cleared.</div>';
+  $('histDetail').innerHTML = '<p class="blank">History cleared.</p>';
   await refresh();
 });
 
@@ -233,8 +294,8 @@ function renderSettings() {
   $('signin').hidden = isApi || !s.claudeFound || s.claudeLoggedIn;
   $('connNote').className = 'note';
   $('connNote').textContent = isApi
-    ? (s.hasKey ? (s.keyFromEnv ? 'Using ANTHROPIC_API_KEY from the environment.' : 'A key is saved in your OS keychain. Paste a new one to replace it.') : 'Billed per request to your Anthropic Console account. Stored encrypted in your OS keychain.')
-    : 'Uses your Claude subscription through Claude Code. No API key needed. Tools, plugins and file access are switched off.';
+    ? (s.hasKey ? (s.keyFromEnv ? 'Using ANTHROPIC_API_KEY from the environment.' : 'A key is saved, encrypted, on this computer. Paste a new one to replace it.') : 'Billed per question to your Anthropic Console account. The key is stored encrypted on this computer.')
+    : 'Uses your Claude subscription through Claude Code, with its tools and file access switched off.';
   const dirty = isDirty();
   $('saveBtn').disabled = !dirty;
   if (!$('status').classList.contains('bad')) $('status').textContent = dirty ? 'You have unsaved changes.' : '';
@@ -291,7 +352,7 @@ $('signin').addEventListener('click', () => {
   let tries = 0;
   const poll = setInterval(async () => {
     const s = await window.encircle.invoke('settings:get');
-    if (s.claudeLoggedIn || ++tries > 60) { clearInterval(poll); data.settings = s; renderSettings(); paintConn($('sideConn'), s); paintConn($('homeConn'), s); }
+    if (s.claudeLoggedIn || ++tries > 60) { clearInterval(poll); data.settings = s; renderSettings(); paintConn($('sideConn'), s); }
   }, 3000);
 });
 $('test').addEventListener('click', async () => {
@@ -328,12 +389,8 @@ async function refresh({ keepForm = isDirty() } = {}) {
   data = await window.encircle.invoke('dash:data');
   const s = data.settings;
   if (!keepForm) form = savedForm(s);
-  const keys = pretty(s.shortcut);
-  $('sideKey').textContent = keys.join(' ');
-  $('heroKey1').textContent = keys.slice(0, -1).join(' + ') || keys[0];
-  $('heroKey2').textContent = keys[keys.length - 1];
+  $('sideKey').textContent = pretty(s.shortcut).join(' ');
   paintConn($('sideConn'), s);
-  paintConn($('homeConn'), s);
   renderHome();
   renderList();
   renderSettings();
