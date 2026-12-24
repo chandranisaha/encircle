@@ -115,7 +115,7 @@ function prettyShortcut(s) { return s.replace('CommandOrControl', 'Ctrl').replac
 
 function registerShortcut({ quiet = false } = {}) {
   globalShortcut.unregisterAll();
-  let ok = false;
+  let ok;
   try { ok = globalShortcut.register(config.shortcut, startCapture); } catch { ok = false; }
   logLine(`shortcut ${config.shortcut} ${ok ? 'registered' : 'FAILED (taken by another app)'}`);
   if (!ok && !quiet) new Notification({ title: 'Encircle', body: `${prettyShortcut(config.shortcut)} is taken by another app. Pick another shortcut in the dashboard.` }).show();

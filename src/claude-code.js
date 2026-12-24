@@ -15,14 +15,14 @@ function bundledCandidates() {
   if (process.platform === 'darwin') roots.push(path.join(os.homedir(), 'Library', 'Application Support', 'Claude-Data'));
   const found = [];
   for (const root of roots) {
-    let profiles = [];
+    let profiles;
     try { profiles = fs.readdirSync(root); } catch { continue; }
     for (const prof of profiles) {
       const base = path.join(root, prof, 'claude-code');
-      let versions = [];
+      let versions;
       try { versions = fs.readdirSync(base); } catch { continue; }
       for (const ver of versions) {
-        let builds = [];
+        let builds;
         try { builds = fs.readdirSync(path.join(base, ver)); } catch { continue; }
         for (const b of builds) {
           const p = path.join(base, ver, b, exe);
