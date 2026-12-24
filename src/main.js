@@ -13,9 +13,9 @@ const uia = require('./uia');
 const { createHistory } = require('./history');
 
 const APP_ID = 'io.github.chandranisaha.encircle';
-const MAX_TOKENS = 8192;
+const MAX_TOKENS = 16000; // includes the model's thinking, which counts as output
 const ANSWER_SIZE = { width: 460, height: 360 };
-const MODELS = { fast: 'claude-haiku-5-5', smart: 'claude-sonnet-5-5' };
+const MODELS = { fast: 'claude-haiku-5-5', smart: 'claude-sonnet-5-6' };
 const SYSTEM_PROMPT = [
   'You are Encircle, a desktop assistant. The user circled a region of their screen; the image is that region.',
   'Answer the question about it directly and briefly. Lead with the answer, then the minimum explanation needed.',
@@ -395,7 +395,10 @@ function streamApi(s, h) {
     model: wantModel(s.model), max_tokens: MAX_TOKENS, system: SYSTEM_PROMPT, messages: s.messages,
   });
   stream.on('text', h.text);
-  stream.finalMessage().then((m) => h.done({ truncated: m.stop_reason === 'max_tokens' })).catch((err) => {
+  stream.finalMessage().then((m) => {
+    if (m.stop_reason === 'refusal') h.error('Claude declined to answer this one.');
+    else h.done({ truncated: m.stop_reason === 'max_tokens' });
+  }).catch((err) => {
     if (err instanceof Anthropic.APIUserAbortError) h.aborted();
     else h.error(friendlyError(err));
   });
