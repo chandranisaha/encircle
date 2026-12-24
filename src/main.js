@@ -80,7 +80,7 @@ const needsLogin = (msg) => /authenticat|log ?in|oauth|not logged|credential|401
 
 function applyLoginItem() {
   if (testDataDir) return;
-  const args = app.isPackaged ? ['--background'] : [`"${path.resolve(__dirname, '..')}"`, '--background'];
+  const args = app.isPackaged ? ['--background'] : [path.resolve(__dirname, '..'), '--background'];
   app.setLoginItemSettings({ openAtLogin: !!config.openAtLogin, path: process.execPath, args });
 }
 
