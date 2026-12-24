@@ -43,6 +43,14 @@ function placeBackdrop(win) {
   backdropEl.style.backgroundPosition = `${backdrop.bounds.x - win.x + pad}px ${backdrop.bounds.y - win.y + pad}px`;
 }
 
+// The violet question block stops at the scrollbar. This strip carries it to the window edge.
+function moveStrip() {
+  const lead = log.querySelector('.lead .q');
+  $('strip').style.height = `${Math.max(0, (lead ? lead.offsetHeight : 0) - scroller.scrollTop)}px`;
+}
+scroller.addEventListener('scroll', moveStrip);
+new ResizeObserver(moveStrip).observe(log);
+
 const nearBottom = () => scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 40;
 
 function paint(turn, { cursor = false } = {}) {
@@ -80,6 +88,7 @@ function paint(turn, { cursor = false } = {}) {
   if (stick) scroller.scrollTop = scroller.scrollHeight;
 }
 
+const ART = '<svg aria-hidden="true" class="art" viewBox="0 0 400 400"><path d="M262 38C150 8 34 74 28 196C22 322 128 384 226 372C336 358 384 270 370 178C356 88 262 26 168 56"/><path d="M244 92C160 72 84 122 82 204C80 286 150 326 218 318C290 310 324 250 314 188C304 126 240 82 176 104"/><path d="M226 148C178 136 138 164 138 206C138 250 176 270 212 264C250 258 266 226 260 194C254 162 222 142 190 152"/></svg>';
 const ICON_COPY = '<svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>';
 const ICON_SHORT = '<svg viewBox="0 0 24 24"><path d="M5 9h14M5 15h8"/></svg>';
 
@@ -117,7 +126,7 @@ function addTurn(question, { brief = false, images = [], text = '', meta = '' } 
   shortBtn.title = 'Shorten this answer to one or two lines (Ctrl+B)';
   tools.append(m, copyBtn, shortBtn);
   el.append(q, a, tools);
-  if (!log.children.length) el.classList.add('lead');
+  if (!log.children.length) { el.classList.add('lead'); q.classList.add('on-stage'); q.insertAdjacentHTML('beforeend', ART); }
   log.appendChild(el);
   const turn = { question, text, error: null, el, answerEl: a, metaEl: m, meta, brief, copyBtn, shortBtn };
   copyBtn.addEventListener('click', () => { if (turn.text) copyText(turn.text, 'Answer copied'); });

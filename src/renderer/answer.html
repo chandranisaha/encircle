@@ -11,7 +11,7 @@
 <body>
   <div class="backdrop" id="backdrop"></div>
   <div class="shell" id="shell">
-    <header class="bar">
+    <header class="bar on-stage">
       <button class="icon-btn brand" id="brand" title="Open the dashboard" aria-label="Open the dashboard">
         <svg aria-hidden="true" class="ring" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" stroke-dasharray="46.5 10" transform="rotate(-50 12 12)"/><circle cx="12" cy="12" r="3"/></svg>
       </button>
@@ -41,6 +41,7 @@
       </div>
     </header>
 
+    <div class="strip" id="strip"></div>
     <main id="scroll" class="scroll" aria-live="polite">
       <div id="log" class="log"></div>
     </main>
