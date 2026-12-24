@@ -50,7 +50,17 @@ function show(next) {
   }
   for (const k of Object.keys(TITLES)) $(`page-${k}`).hidden = k !== tab;
   $('pageTitle').textContent = TITLES[tab];
+  renderSub();
   if (tab === 'home' && data.stats) renderChart(data.stats.days);
+}
+function renderSub() {
+  const n = data.list.length;
+  const count = (k, word) => `${k} ${word}${k === 1 ? '' : 's'}`;
+  $('pageSub').textContent = {
+    home: n ? `${count(data.stats.week, 'capture')} in the last 7 days, ${n} in all` : 'Nothing captured yet',
+    history: n ? `${count(n, 'capture')}, ${data.list.filter((e) => e.favorite).length} starred` : 'Nothing captured yet',
+    settings: 'Changes apply when you save them',
+  }[tab];
 }
 $('nav').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) show(b.dataset.tab); });
 document.addEventListener('click', (e) => { const g = e.target.closest('[data-goto]'); if (g) show(g.dataset.goto); });
@@ -77,15 +87,16 @@ function paintConn(el, s) {
 const LOOP = '<svg aria-hidden="true" viewBox="0 0 160 100" preserveAspectRatio="none"><path class="loop" pathLength="1" d="M104 5C62 -1 5 8 3 47C1 88 48 98 88 96C136 94 159 76 157 46C155 14 112 1 66 7"/></svg>';
 const keyCaps = (s) => `<kbd>${pretty(s).map(esc).join('</kbd> <kbd>')}</kbd>`;
 let latestId = null;
+const ART = document.querySelector('#first .art').outerHTML;
 
 function renderLatest(e) {
   const shape = Math.min(2.3, Math.max(1.3, (e.width / e.height) || 1.6));
-  $('latest').innerHTML = `
+  $('latest').innerHTML = `${ART}
     <button class="pick" style="aspect-ratio:${shape}" data-open="${e.id}" aria-label="Open your latest capture"><span class="shot" style="background-image:url('${e.thumb}')"></span>${LOOP}</button>
     <div>
       <h2>${esc(e.question)}</h2>
       <p>${esc(snippet(e.answer)) || 'No answer was saved.'}</p>
-      <span class="when">${ago(e.ts)}, with ${e.model === 'smart' ? 'Smart' : 'Fast'}</span>
+      <span class="when">${ago(e.ts)}, answered by ${e.model === 'smart' ? 'Smart' : 'Fast'}</span>
       <div class="acts"><button class="btn primary" data-reopen="${e.id}">Continue</button><button class="btn" data-open="${e.id}">Read it all</button></div>
     </div>`;
   // The list only carries small previews; swap in the full picture when it arrives.
@@ -97,8 +108,9 @@ function renderLatest(e) {
 
 function renderHome() {
   const st = data.stats;
-  $('stWeek').textContent = st.week;
-  $('stTotal').textContent = st.total;
+  renderSub();
+  $('split').firstElementChild.style.flexGrow = st.fast;
+  $('split').lastElementChild.style.flexGrow = st.smart;
   $('stFollow').textContent = st.followups;
   $('stFirst').textContent = fmtMs(st.medianFirstMs);
   $('stFast').textContent = st.fast;
@@ -119,7 +131,7 @@ function renderHome() {
   $('recent').innerHTML = recent.map((e) => `
     <button class="frame" data-open="${e.id}" title="${esc(e.question)}">
       <span class="shot" style="background-image:url('${e.thumb}')">${LOOP}</span>
-      <span class="qq">${esc(e.question)}</span><span class="when">${ago(e.ts)}</span>
+      <span class="cap"><span class="qq">${esc(e.question)}</span><span class="when"><span>${ago(e.ts)}</span><span>${e.model === 'smart' ? 'Smart' : 'Fast'}</span></span></span>
     </button>`).join('');
 }
 
@@ -134,15 +146,17 @@ function renderChart(days) {
   const bw = Math.min(34, slot * 0.46);
   const names = days.map((d) => new Date(d.day).toLocaleDateString(undefined, { weekday: 'short' }));
   let svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Captures per day for the last 7 days">`;
+  const top = Math.ceil(max / 2) * 2;
+  for (const k of [top / 2, top]) { const y = H - padB - ((H - padB - padT) * k) / top; svg += `<line class="grid" x1="0" x2="${W}" y1="${y}" y2="${y}"/>`; }
   svg += `<line class="base" x1="0" x2="${W}" y1="${H - padB}" y2="${H - padB}"/>`;
   days.forEach((d, i) => {
-    const h = d.count ? Math.max(4, ((H - padB - padT) * d.count) / max) : 0;
+    const h = d.count ? Math.max(4, ((H - padB - padT) * d.count) / top) : 0;
     const x = i * slot + (slot - bw) / 2;
     const y = H - padB - h;
     const r = Math.min(4, bw / 2, h);
     const path = h ? `M${x},${H - padB} V${y + r} Q${x},${y} ${x + r},${y} H${x + bw - r} Q${x + bw},${y} ${x + bw},${y + r} V${H - padB} Z` : '';
     svg += `<rect class="hit" x="${i * slot}" y="0" width="${slot}" height="${H}" data-i="${i}"/>`;
-    if (h) svg += `<path class="bar" d="${path}" data-i="${i}"/>`;
+    if (h) svg += `<path class="bar${i === days.length - 1 ? ' today' : ''}" d="${path}" data-i="${i}"/>`;
     if (d.count) svg += `<text class="val" x="${x + bw / 2}" y="${y - 6}" text-anchor="middle">${d.count}</text>`;
     svg += `<text class="axis" x="${x + bw / 2}" y="${H - 6}" text-anchor="middle">${i === days.length - 1 ? 'Today' : names[i]}</text>`;
   });
@@ -212,7 +226,7 @@ async function openEntry(id) {
       <button class="btn ${e.favorite ? 'on' : ''}" data-act="fav" aria-pressed="${!!e.favorite}"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg>${e.favorite ? 'Starred' : 'Star'}</button>
       <button class="btn quiet danger" data-act="del">Delete</button>
     </div>
-    ${e.image ? `<img class="d-img" src="${e.image}" alt="What you captured">` : '<p class="missing">The picture of this capture is missing, so it can be read but not continued.</p>'}
+    ${e.image ? `<div class="d-stage">${ART}<img class="d-img" src="${e.image}" alt="What you captured"></div>` : '<p class="missing">The picture of this capture is missing, so it can be read but not continued.</p>'}
     ${turns.map((t, i) => `<div class="d-turn">${i ? `<h3>${esc(t.q)}</h3>` : ''}<div class="md">${md(t.a)}</div></div>`).join('')}`;
   $('histDetail').dataset.id = id;
   $('histDetail').dataset.answer = turns[turns.length - 1].a || '';

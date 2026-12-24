@@ -27,8 +27,14 @@
   --rail-on: #ffffff;
   --rail-dim: #c9c2f5;
 
-  --bg: #17161b;
-  --raised: #211f27;
+  --stage: #241a72;        /* the deep violet behind captures */
+  --rail-art: #3b2fa0;
+  --stage-art: #34288f;
+  --mark: #ffce47;         /* grease pencil: one mark per view */
+  --ground: #100f14;       /* the window, behind the panels */
+
+  --bg: #1a191f;
+  --raised: #24222b;
   --raised-2: #2c2a34;
   --line: #35323e;
   --control: #716c80;      /* outlines of controls */
@@ -47,6 +53,7 @@
   --ok: #4fd07a;
   --warn: #ffb340;
   --shadow: 0 16px 40px rgba(0, 0, 0, 0.45), 0 2px 6px rgba(0, 0, 0, 0.3);
+  --lift: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 1px 2px rgba(0, 0, 0, 0.5), 0 14px 28px -16px rgba(0, 0, 0, 0.8);
   color-scheme: dark;
 }
 
@@ -59,6 +66,10 @@
     --accent-soft: #ebe8fd;
     --rail: #4331bd;
     --rail-dim: #d9d3ff;
+    --stage: #2b1f8a;
+    --rail-art: #5746d2;
+    --stage-art: #3d30a6;
+    --ground: #edebf5;
 
     --bg: #ffffff;
     --raised: #f4f3f7;
@@ -80,6 +91,7 @@
     --ok: #137a39;
     --warn: #b76a00;
     --shadow: 0 16px 40px rgba(24, 18, 60, 0.18), 0 2px 6px rgba(24, 18, 60, 0.1);
+    --lift: 0 1px 2px rgba(34, 24, 90, 0.12), 0 14px 28px -16px rgba(34, 24, 90, 0.3);
     color-scheme: light;
   }
 }
@@ -197,3 +209,13 @@ input[type=range]::-webkit-slider-thumb {
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 1ms !important; animation-delay: 0ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; }
 }
+
+/* violet surfaces: the stage, the answer header, the quick actions */
+.art { position: absolute; pointer-events: none; stroke: var(--stage-art); stroke-width: 9; }
+.on-stage { color: #fff; }
+.on-stage .btn { border-color: rgba(255, 255, 255, 0.4); color: #fff; }
+.on-stage .btn:hover { background: rgba(255, 255, 255, 0.12); border-color: #fff; }
+.on-stage .btn.primary { background: #fff; border-color: #fff; color: #2b1f8a; }
+.on-stage .btn.primary:hover { background: #e3deff; }
+.on-stage kbd { background: rgba(255, 255, 255, 0.18); color: #fff; }
+.on-stage :focus-visible { outline-color: var(--mark); }

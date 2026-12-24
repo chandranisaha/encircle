@@ -12,6 +12,7 @@
 <body>
   <div class="app">
     <aside class="rail drag">
+      <svg aria-hidden="true" class="art rail-art" viewBox="0 0 400 400"><path d="M262 38C150 8 34 74 28 196C22 322 128 384 226 372C336 358 384 270 370 178C356 88 262 26 168 56"/><path d="M244 92C160 72 84 122 82 204C80 286 150 326 218 318C290 310 324 250 314 188C304 126 240 82 176 104"/><path d="M226 148C178 136 138 164 138 206C138 250 176 270 212 264C250 258 266 226 260 194C254 162 222 142 190 152"/></svg>
       <div class="brand">
         <svg aria-hidden="true" class="ring" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" stroke-dasharray="46.5 10" transform="rotate(-50 12 12)"/><circle cx="12" cy="12" r="3"/></svg>
         <span>encircle</span>
@@ -27,7 +28,7 @@
 
     <section class="main">
       <header class="titlebar drag">
-        <h1 id="pageTitle">Home</h1>
+        <div><h1 id="pageTitle">Home</h1><p class="sub" id="pageSub"></p></div>
         <div class="win-btns">
           <button id="minBtn" title="Minimize" aria-label="Minimize"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 12h12"/></svg></button>
           <button id="closeBtn" title="Close" aria-label="Close"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
@@ -35,8 +36,9 @@
       </header>
 
       <main class="page" id="page-home">
-        <section class="latest" id="latest"></section>
-        <section class="first" id="first" hidden>
+        <section class="latest stage on-stage" id="latest"></section>
+        <section class="first stage on-stage" id="first" hidden>
+          <svg aria-hidden="true" class="art" viewBox="0 0 400 400"><path d="M262 38C150 8 34 74 28 196C22 322 128 384 226 372C336 358 384 270 370 178C356 88 262 26 168 56"/><path d="M244 92C160 72 84 122 82 204C80 286 150 326 218 318C290 310 324 250 314 188C304 126 240 82 176 104"/><path d="M226 148C178 136 138 164 138 206C138 250 176 270 212 264C250 258 266 226 260 194C254 162 222 142 190 152"/></svg>
           <svg class="demo" viewBox="0 0 440 290" role="img" aria-label="A window with a chart. A loop is drawn around the chart and an answer opens beside it.">
             <rect class="d-win" x="0" y="0" width="440" height="290" rx="12"/>
             <path class="d-line" d="M0 34H440"/>
@@ -69,19 +71,21 @@
         </section>
 
         <section class="activity" id="activity">
-          <div class="chart-box">
+          <div class="chart-box panel">
             <div class="head"><h2>Captures in the last 7 days</h2></div>
             <div class="chart" id="chart"></div>
             <div class="tip" id="tip" hidden></div>
           </div>
+          <div class="panel">
+            <div class="head"><h2>Who answered</h2></div>
+            <div class="split" id="split" aria-hidden="true"><span></span><span></span></div>
           <dl class="facts">
-            <div><dt>Last 7 days</dt><dd id="stWeek">0</dd></div>
-            <div><dt>All time</dt><dd id="stTotal">0</dd></div>
+            <div class="k-fast"><dt>Fast</dt><dd id="stFast">0</dd></div>
+            <div class="k-smart"><dt>Smart</dt><dd id="stSmart">0</dd></div>
             <div><dt>Follow-up questions</dt><dd id="stFollow">0</dd></div>
-            <div><dt>Answered by Fast</dt><dd id="stFast">0</dd></div>
-            <div><dt>Answered by Smart</dt><dd id="stSmart">0</dd></div>
             <div><dt>Usual wait for first words</dt><dd id="stFirst">–</dd></div>
           </dl>
+          </div>
         </section>
       </main>
 
@@ -101,14 +105,14 @@
         </div>
         <div class="hist">
           <div class="hist-list" id="histList"></div>
-          <article class="hist-detail" id="histDetail"><p class="blank">Choose a capture to read it here.</p></article>
+          <article class="hist-detail panel" id="histDetail"><p class="blank">Choose a capture to read it here.</p></article>
         </div>
       </main>
 
       <main class="page page-settings" id="page-settings" hidden>
         <div class="settings">
-          <section>
-            <h2>Claude</h2>
+          <section class="panel">
+            <h2><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M8 4v5M16 4v5M6 9h12v3a6 6 0 0 1-12 0zM12 18v3"/></svg>Claude</h2>
             <div class="fields">
               <div class="opt"><div><h3>Connect with</h3><p class="note" id="connNote"></p></div>
                 <div class="seg" id="backend" role="group" aria-label="Connect with"><button data-backend="claude">Claude account</button><button data-backend="api">API key</button></div></div>
@@ -120,13 +124,16 @@
                 <div class="line"><input id="key" type="password" aria-label="Claude API key" placeholder="sk-ant-..." autocomplete="off" spellcheck="false"><button class="btn" id="test">Test</button></div>
                 <div class="line"><button class="btn quiet" id="getkey">Get a key</button><button class="btn quiet danger" id="clearkey">Remove key</button></div>
               </div>
-              <div class="opt"><div><h3>Default model</h3><p class="note">Fast is Haiku. Smart is Sonnet: slower, better at hard questions.</p></div>
-                <div class="seg" id="model" role="group" aria-label="Default model"><button data-model="fast">Fast</button><button data-model="smart">Smart</button></div></div>
+              <div><h3>Default model</h3>
+                <div class="picks" id="model" role="group" aria-label="Default model">
+                  <button data-model="fast"><b>Fast</b><span>Haiku. Quick answers to everyday questions.</span></button>
+                  <button data-model="smart"><b>Smart</b><span>Sonnet. Slower, better at hard questions.</span></button>
+                </div></div>
             </div>
           </section>
 
-          <section>
-            <h2>Capture</h2>
+          <section class="panel">
+            <h2><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 9V6a2 2 0 0 1 2-2h3M15 4h3a2 2 0 0 1 2 2v3M20 15v3a2 2 0 0 1-2 2h-3M9 20H6a2 2 0 0 1-2-2v-3"/><circle cx="12" cy="12" r="2.6"/></svg>Capture</h2>
             <div class="fields">
               <div class="opt"><div><h3>Shortcut</h3><p class="note">Select the box, then press Ctrl, Alt or the Windows key with another key. Esc cancels.</p></div>
                 <div class="line"><button class="recorder" id="shortcut" aria-label="Shortcut"></button><button class="btn quiet" id="resetkey">Reset</button></div></div>
@@ -135,8 +142,8 @@
             </div>
           </section>
 
-          <section>
-            <h2>This computer</h2>
+          <section class="panel">
+            <h2><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="11.5" rx="2"/><path d="M8.5 20h7"/></svg>This computer</h2>
             <div class="fields">
               <div class="opt"><div><h3>Keep history</h3><p class="note">Saves your captures and answers on this computer.</p></div>
                 <button class="switch" id="history" role="switch" aria-label="Keep history"><span></span></button></div>
