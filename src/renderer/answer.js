@@ -53,6 +53,7 @@ function paint(turn, { cursor = false } = {}) {
     box.className = 'err';
     box.innerHTML = `<span>${esc(turn.error.message)}</span>`;
     const btn = document.createElement('button');
+    btn.className = 'btn';
     btn.textContent = turn.error.needsKey ? 'Open settings' : turn.error.needsLogin ? 'Sign in' : 'Retry';
     btn.addEventListener('click', () => {
       if (turn.error.needsKey) window.encircle.send('settings:open');
@@ -62,7 +63,7 @@ function paint(turn, { cursor = false } = {}) {
     box.appendChild(btn);
     turn.answerEl.appendChild(box);
   } else if (!turn.text) {
-    turn.answerEl.innerHTML = '<div class="thinking"><i></i><i></i><i></i></div>';
+    turn.answerEl.innerHTML = '<div class="thinking"><svg aria-hidden="true" class="ring" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" stroke-dasharray="46.5 10"/><circle cx="12" cy="12" r="3"/></svg>Looking at it</div>';
   } else {
     turn.answerEl.innerHTML = renderMarkdown(turn.text);
     if (cursor) {
@@ -112,10 +113,11 @@ function addTurn(question, { brief = false, images = [], text = '', meta = '' } 
   copyBtn.innerHTML = `${ICON_COPY}Copy`;
   copyBtn.title = 'Copy this answer';
   const shortBtn = document.createElement('button');
-  shortBtn.innerHTML = `${ICON_SHORT}Shorten to 1-2 lines`;
+  shortBtn.innerHTML = `${ICON_SHORT}Shorten`;
   shortBtn.title = 'Shorten this answer to one or two lines (Ctrl+B)';
   tools.append(m, copyBtn, shortBtn);
   el.append(q, a, tools);
+  if (!log.children.length) el.classList.add('lead');
   log.appendChild(el);
   const turn = { question, text, error: null, el, answerEl: a, metaEl: m, meta, brief, copyBtn, shortBtn };
   copyBtn.addEventListener('click', () => { if (turn.text) copyText(turn.text, 'Answer copied'); });
@@ -250,7 +252,7 @@ function setPinned(v) {
 
 function setModel(m, notify) {
   model = m === 'smart' ? 'smart' : 'fast';
-  modelEl.textContent = model === 'smart' ? 'Smart' : 'Fast';
+  modelEl.setAttribute('aria-label', `Model: ${model === 'smart' ? 'Smart' : 'Fast'}. Switch.`);
   modelEl.classList.toggle('smart', model === 'smart');
   modelEl.title = `${model === 'smart' ? 'Smart (Sonnet)' : 'Fast (Haiku)'} for the next reply. Click to switch.`;
   if (notify) { window.encircle.send('answer:model', model); toast(model === 'smart' ? 'Next reply uses Smart (Sonnet)' : 'Next reply uses Fast (Haiku)'); }
@@ -333,7 +335,7 @@ document.documentElement.addEventListener('mouseleave', () => { inside = false; 
 window.addEventListener('mousemove', () => { inside = true; }, { passive: true });
 
 const fmtMs = (ms) => (ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(1)} s`);
-const metaText = (m, firstMs) => `${m === 'smart' ? 'Sonnet' : 'Haiku'}, first words in ${fmtMs(firstMs)}`;
+const metaText = (m, firstMs) => `${m === 'smart' ? 'Smart' : 'Fast'}, first words in ${fmtMs(firstMs)}`;
 
 window.encircle.on('answer:open', (data) => {
   log.innerHTML = '';
