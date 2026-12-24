@@ -7,81 +7,58 @@ html, body {
 #stage { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
 
 .hint {
-  position: fixed; top: 24px; left: 50%;
-  transform: translateX(-50%);
-  padding: 8px 16px; border-radius: 999px;
-  font-size: 12.5px; font-weight: 500;
-  color: var(--text-2); white-space: nowrap;
-  display: flex; align-items: center; gap: 14px;
+  position: fixed; top: 28px; left: 50%;
+  transform: translate(-50%, -8px);
+  height: 44px; padding: 0 18px; border-radius: 10px;
+  display: flex; align-items: center; gap: 20px;
+  background: var(--rail); color: var(--rail-dim); box-shadow: var(--shadow);
+  font-size: 14px; white-space: nowrap;
   pointer-events: none;
-  opacity: 0; transition: opacity 240ms ease, transform 240ms ease;
+  opacity: 0; transition: opacity 180ms ease, transform 260ms var(--ease);
 }
-.hint.show { opacity: 1; }
-.hint.gone { opacity: 0; transform: translateX(-50%) translateY(-6px); }
-.hint b { color: var(--text); font-weight: 600; }
-.hint-mark { width: 15px; height: 15px; color: var(--accent-2); }
-.hint kbd {
-  font-family: var(--font); font-size: 11px; font-weight: 600; color: var(--text);
-  padding: 1px 6px; border-radius: 5px; background: var(--fill-2); margin-right: 4px;
-}
+.hint.show { opacity: 1; transform: translate(-50%, 0); }
+.hint.gone { opacity: 0; transform: translate(-50%, -8px); }
+.hint b { color: #fff; font-weight: 700; }
+.hint .ring { color: #fff; width: 20px; height: 20px; }
+.hint kbd { color: #fff; background: rgba(255, 255, 255, 0.18); margin-right: 7px; }
 
 .ask {
   position: fixed;
-  width: 452px;
-  padding: 6px;
-  border-radius: 14px;
-  background: var(--glass-strong);
+  width: 600px; max-width: calc(100vw - 24px);
+  border-radius: 12px; overflow: hidden;
+  background: var(--bg); border: 1px solid var(--line); box-shadow: var(--shadow);
   cursor: default;
-  opacity: 0; transform: translateY(4px);
-  transition: opacity 150ms ease, transform 170ms cubic-bezier(.2, .9, .3, 1.1);
+  opacity: 0; transform: translateY(6px);
+  transition: opacity 120ms ease, transform 220ms var(--ease);
 }
 .ask.show { opacity: 1; transform: none; }
-.ask[hidden] { display: none; }
 
-.ask-row { display: flex; align-items: center; gap: 8px; height: 40px; padding-left: 2px; }
+.ask-row { display: flex; align-items: center; gap: 10px; height: 60px; padding: 0 10px; }
 
-.thumb {
-  width: 34px; height: 34px; flex: none;
-  border-radius: 8px; border: 1px solid var(--line);
-  background: var(--fill);
-}
+.thumb { width: 40px; height: 40px; flex: none; border-radius: 4px; background: var(--matte); }
 
 #q {
-  flex: 1; min-width: 0; height: 36px;
+  flex: 1; min-width: 0; height: 40px;
   border: 0; outline: 0; background: transparent;
-  color: var(--text); font: inherit; font-size: 15px;
-  padding: 0 2px;
+  font-size: 16px; padding: 0;
 }
-#q::placeholder { color: var(--text-3); }
-
-.ask .toggle { flex: none; }
+#q::placeholder { color: var(--text-3); opacity: 1; }
 
 .send {
-  width: 32px; height: 32px; flex: none; border: 0; border-radius: 9px;
+  width: 36px; height: 36px; flex: none; border: 0; border-radius: 50%; padding: 0;
   display: grid; place-items: center;
   background: var(--accent-fill); color: #fff;
-  transition: transform 120ms ease, filter 120ms ease;
+  transition: background 120ms ease;
 }
-.send:hover { filter: brightness(1.08); }
-.send:active { transform: scale(0.95); }
-.send svg { width: 16px; height: 16px; stroke: currentColor; stroke-width: 2.2; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.send:hover { background: var(--accent-hover); }
+.send svg { width: 17px; height: 17px; stroke-width: 2.2; }
 
-.chips {
-  display: flex; gap: 4px;
-  padding: 6px 2px 2px;
-  margin-top: 4px;
-  border-top: 1px solid var(--line-2);
-  overflow-x: auto; scrollbar-width: none;
-  -webkit-mask-image: linear-gradient(to right, #000 90%, transparent);
-}
-.chips::-webkit-scrollbar { display: none; }
+.chips { display: flex; flex-wrap: wrap; gap: 2px; padding: 6px; background: var(--raised); }
 .chip {
-  flex: none;
-  border: 0; background: transparent;
-  color: var(--text-2);
-  font-size: 12px; font-weight: 550;
-  padding: 5px 9px; border-radius: 7px;
+  height: 30px; padding: 0 10px; border: 0; border-radius: 7px;
+  background: transparent; color: var(--text-2);
+  font-size: 13px; font-weight: 600; white-space: nowrap;
   transition: background 120ms ease, color 120ms ease;
 }
-.chip:hover { background: var(--fill); color: var(--text); }
-.chip.active { background: var(--accent-soft); color: var(--text); box-shadow: inset 0 0 0 1px var(--accent-line); }
+.chip:hover { background: var(--raised-2); color: var(--text); }
+.chip.active { background: var(--accent-fill); color: #fff; }

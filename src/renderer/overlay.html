@@ -3,24 +3,25 @@
 <head>
   <meta charset="utf-8">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'">
-  <link rel="stylesheet" href="glass.css">
+  <link rel="stylesheet" href="theme.css">
   <link rel="stylesheet" href="overlay.css">
 </head>
 <body>
   <canvas id="stage"></canvas>
-  <div id="hint" class="hint glass">
-    <svg aria-hidden="true" class="hint-mark" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-dasharray="44 9.4" transform="rotate(-50 12 12)"/><circle cx="12" cy="12" r="3" fill="currentColor"/></svg>
+  <div id="hint" class="hint">
+    <svg aria-hidden="true" class="ring" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" stroke-dasharray="46.5 10" transform="rotate(-50 12 12)"/><circle cx="12" cy="12" r="3"/></svg>
     <span><b>Click</b> an object</span>
-    <span><b>Circle</b> or <b>drag</b> an area</span>
+    <span><b>Circle</b> by hand</span>
+    <span><b>Drag</b> a box</span>
     <span><kbd>Ctrl A</kbd>whole screen</span>
     <span><kbd>Esc</kbd>cancel</span>
   </div>
 
-  <div id="ask" class="ask glass" hidden>
+  <div id="ask" class="ask" hidden>
     <div class="ask-row">
       <canvas id="thumb" class="thumb" width="72" height="72"></canvas>
-      <input id="q" type="text" aria-label="Question" placeholder="Ask about this, or Tab for quick actions" autocomplete="off" spellcheck="false">
-      <button class="toggle" id="model" title="Click to switch model">Fast</button>
+      <input id="q" type="text" aria-label="Question" placeholder="Ask about this" autocomplete="off" spellcheck="false">
+      <button class="model-switch" id="model"><span>Fast</span><span>Smart</span></button>
       <button id="send" class="send" title="Send (Enter)" aria-label="Send">
         <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
       </button>

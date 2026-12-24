@@ -8,7 +8,7 @@ const CHIPS = [
   { label: 'Copy text', prompt: 'Transcribe the exact text in this image. Return only the text.' },
 ];
 const MAX_EDGE = 1500;
-const DIM = 'rgba(12, 10, 26, 0.5)';
+const DIM = 'rgba(13, 12, 16, 0.52)';
 const MIN_OBJ_W = 14;
 const MIN_OBJ_H = 10;
 
@@ -31,7 +31,7 @@ let shift = false;
 let activeChip = -1;
 let model = 'fast';
 let hintTimer = null;
-let accent = '#7c6af7';
+let ink = '#7a66ff';
 let objWindows = [];
 const elements = new Map();
 let hover = null;
@@ -51,7 +51,7 @@ modelEl.addEventListener('click', () => setModel(model === 'smart' ? 'fast' : 's
 
 function setModel(m) {
   model = m === 'smart' ? 'smart' : 'fast';
-  modelEl.textContent = model === 'smart' ? 'Smart' : 'Fast';
+  modelEl.setAttribute('aria-label', `Model: ${model === 'smart' ? 'Smart' : 'Fast'}. Switch.`);
   modelEl.classList.toggle('smart', model === 'smart');
   modelEl.title = `${model === 'smart' ? 'Smart (Sonnet)' : 'Fast (Haiku)'}. Click to switch.`;
 }
@@ -238,19 +238,17 @@ function strokePath(pts, close) {
   if (close) ctx.closePath();
 }
 
-function glow(fn, width = 3) {
+// A marker stroke. The white edge keeps it visible on any screen content.
+function mark(fn, width = 4) {
   ctx.save();
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
-  ctx.strokeStyle = accent;
-  ctx.shadowColor = accent;
-  ctx.shadowBlur = 16;
-  ctx.lineWidth = width;
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.92)';
+  ctx.lineWidth = width + 2.5;
   fn();
   ctx.stroke();
-  ctx.shadowBlur = 0;
-  ctx.strokeStyle = 'rgba(255,255,255,0.85)';
-  ctx.lineWidth = 1;
+  ctx.strokeStyle = ink;
+  ctx.lineWidth = width;
   fn();
   ctx.stroke();
   ctx.restore();
@@ -273,21 +271,18 @@ function bright(r) {
 
 function tag(r, text) {
   ctx.save();
-  ctx.font = '600 12px "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif';
+  ctx.font = '600 13px Figtree, "Segoe UI", system-ui, sans-serif';
   const w = Math.ceil(ctx.measureText(text).width) + 18;
-  const h = 22;
+  const h = 25;
   let x = r.x;
   let y = r.y - h - 6;
   if (y < 4) y = r.y + 6;
   x = Math.min(Math.max(4, x), window.innerWidth - w - 4);
-  ctx.fillStyle = 'rgba(24, 21, 38, 0.94)';
-  ctx.strokeStyle = accent;
-  ctx.lineWidth = 1;
+  ctx.fillStyle = '#5341d6';
   ctx.beginPath();
   ctx.roundRect(x, y, w, h, 7);
   ctx.fill();
-  ctx.stroke();
-  ctx.fillStyle = '#f4f2ff';
+  ctx.fillStyle = '#fff';
   ctx.textBaseline = 'middle';
   ctx.fillText(text, x + 9, y + h / 2 + 0.5);
   ctx.restore();
@@ -306,32 +301,31 @@ function render() {
     if (shift || isStraight(points)) {
       const r = rectFrom(points[0], points[points.length - 1]);
       bright(r);
-      glow(() => roundRect(r, 6));
+      mark(() => roundRect(r, 6));
     } else {
-      glow(() => strokePath(points, false));
+      mark(() => strokePath(points, false));
     }
     return;
   }
 
   if (sel) {
     bright(sel);
-    if (loop) glow(() => strokePath(loop, true));
-    else glow(() => roundRect(sel, 6));
-    drawHandles(sel);
+    if (loop) mark(() => strokePath(loop, true));
+    else mark(() => roundRect(sel, 6), 3);
   }
 
   if (hover && !sel) {
     bright(hover.rect);
     ctx.save();
     ctx.setLineDash([6, 4]);
-    glow(() => roundRect(hover.rect, 6), 2);
+    mark(() => roundRect(hover.rect, 6), 2);
     ctx.restore();
     tag(hover.rect, hover.label);
   } else if (hover && sel && !overAsk()) {
     ctx.save();
     ctx.globalAlpha = 0.55;
     ctx.setLineDash([5, 5]);
-    glow(() => roundRect(hover.rect, 6), 1.5);
+    mark(() => roundRect(hover.rect, 6), 1.5);
     ctx.restore();
   }
 }
@@ -340,23 +334,6 @@ function overAsk() {
   if (ask.hidden || !pointer) return false;
   const r = ask.getBoundingClientRect();
   return pointer.x >= r.left && pointer.x <= r.right && pointer.y >= r.top && pointer.y <= r.bottom;
-}
-
-function drawHandles(r) {
-  ctx.save();
-  ctx.strokeStyle = 'rgba(255,255,255,0.92)';
-  ctx.lineWidth = 2;
-  ctx.lineCap = 'round';
-  const l = Math.min(14, r.width / 3, r.height / 3);
-  const c = [[r.x, r.y, 1, 1], [r.x + r.width, r.y, -1, 1], [r.x, r.y + r.height, 1, -1], [r.x + r.width, r.y + r.height, -1, -1]];
-  for (const [x, y, dx, dy] of c) {
-    ctx.beginPath();
-    ctx.moveTo(x + dx * l, y);
-    ctx.lineTo(x, y);
-    ctx.lineTo(x, y + dy * l);
-    ctx.stroke();
-  }
-  ctx.restore();
 }
 
 // ---------- selection & submit ----------
@@ -556,5 +533,5 @@ window.encircle.on('overlay:objects', (list) => {
 window.encircle.on('overlay:reset', reset);
 window.encircle.on('overlay:clear-selection', () => { sel = null; loop = null; hover = null; hideAsk(); render(); });
 
-accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || accent;
+ink = getComputedStyle(document.documentElement).getPropertyValue('--ink').trim() || ink;
 resize();
