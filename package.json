@@ -14,16 +14,16 @@
   "license": "MIT",
   "type": "commonjs",
   "dependencies": {
-    "@anthropic-ai/sdk": "^1.14.0",
-    "highlight.js": "^11.12.0",
-    "katex": "^0.19.1",
-    "marked": "^18.3.0"
+    "@anthropic-ai/sdk": "^1.25.0"
   },
   "devDependencies": {
     "@fontsource-variable/figtree": "^5.3.1",
-    "electron": "^45.5.0",
+    "electron": "^45.8.2",
     "electron-builder": "^26.18.0",
     "esbuild": "^0.28.2",
+    "highlight.js": "^11.13.0",
+    "katex": "^0.19.1",
+    "marked": "^18.4.4",
     "playwright-core": "^1.66.1"
   },
   "build": {
