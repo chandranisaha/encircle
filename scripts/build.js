@@ -62,16 +62,17 @@ function appIcon(x, y, S = 512) {
   const dy = Math.max(m + r - y, 0, y - (S - m - r));
   const inside = clamp(r - Math.hypot(dx, dy) + 0.5);
   if (inside <= 0) return [0, 0, 0, 0];
-  const t = (x + y) / (2 * S);
-  let R = 180 + (83 - 180) * t;
-  let G = 169 + (65 - 169) * t;
-  let B = 255 + (214 - 255) * t;
   const c = S / 2;
   const d = Math.hypot(x - c, y - c);
-  const ring = clamp(1 - Math.abs(d - S * 0.24) / (S * 0.028));
-  const dot = clamp(S * 0.06 - d + 0.5);
-  const w = Math.max(ring, dot);
-  R += (255 - R) * w; G += (255 - G) * w; B += (255 - B) * w;
+  const half = S * 0.036;
+  // The ring is open at the top, with rounded ends, like the logo in the app.
+  const rad = Math.PI / 180;
+  const [from, to] = [-114 * rad, -50 * rad];
+  const angle = Math.atan2(y - c, x - c);
+  const end = (a) => Math.hypot(x - c - S * 0.24 * Math.cos(a), y - c - S * 0.24 * Math.sin(a));
+  const off = angle > from && angle < to ? Math.min(end(from), end(to)) : Math.abs(d - S * 0.24);
+  const w = Math.max(clamp(half - off + 0.5), clamp(S * 0.075 - d + 0.5));
+  const [R, G, B] = [67, 48, 189].map((v) => v + (255 - v) * w);
   return [Math.round(R), Math.round(G), Math.round(B), Math.round(inside * 255)];
 }
 
