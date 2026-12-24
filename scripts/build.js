@@ -15,6 +15,9 @@ esbuild.buildSync({
 const katexDist = path.join(root, 'node_modules', 'katex', 'dist');
 fs.copyFileSync(path.join(katexDist, 'katex.min.css'), path.join(out, 'katex.min.css'));
 fs.cpSync(path.join(katexDist, 'fonts'), path.join(out, 'fonts'), { recursive: true });
+const figtree = path.join(root, 'node_modules', '@fontsource-variable', 'figtree');
+fs.cpSync(path.join(figtree, 'files'), path.join(out, 'figtree'), { recursive: true });
+fs.copyFileSync(path.join(figtree, 'LICENSE'), path.join(out, 'figtree', 'LICENSE'));
 console.log('vendor bundle written to', path.relative(root, out));
 
 function crc32(buf) {
