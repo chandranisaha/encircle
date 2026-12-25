@@ -46,7 +46,25 @@ The dashboard (click the ring in an answer window, or the tray icon) has your pa
 
 ![The dashboard with the latest capture, recent ones below it and the menu on the left](docs/home.png)
 
+## Use it as an agent skill
+
+[`skill/encircle`](skill/encircle) is a smaller version for coding agents that support skills, such as Claude Code. The agent opens the capture screen, you circle something and type a question, and the answer comes back in the same chat. It runs on Windows PowerShell, so you don't need the app or Node.js.
+
+For Claude Code, clone this repository and copy the folder into your skills folder:
+
+```powershell
+git clone https://github.com/chandranisaha/encircle.git
+New-Item -ItemType Directory -Force "$HOME\.claude\skills"
+Copy-Item -Recurse encircle\skill\encircle "$HOME\.claude\skills\"
+```
+
+Then type `/encircle`, or ask "what does this error on my screen mean?".
+
+You can draw a loop, drag a box, click a window or press Ctrl+A. It has no shortcut, answer window or history, and a click selects a whole window, not a single button. The picture is saved in your temp folder, and the next capture deletes pictures older than 10 minutes. Your agent sends it to whichever AI provider it uses.
+
 ## Privacy
+
+This section is about the app.
 
 - Only the part you select is sent, and only when you press Enter. It goes to Anthropic, together with your question and the earlier messages in that conversation.
 - Captures and answers are saved in `%APPDATA%\Encircle` on your computer. They are **not encrypted**, so anyone who can open your Windows account can read them. You can turn history off or clear it.
@@ -94,6 +112,7 @@ Smart App Control can block the helper that unpacks Electron. Unpack it by hand:
 | `src/uia.js`, `src/native/uia.ps1` | Asks Windows which buttons and text are on screen |
 | `src/history.js`, `src/store.js` | History, and saving files so a crash can't damage them |
 | `src/renderer/` | The capture screen, the answer window and the dashboard |
+| `skill/encircle/` | The agent skill. It doesn't share code with the app |
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for tests and pull requests.
 
